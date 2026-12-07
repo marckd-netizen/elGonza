@@ -673,6 +673,87 @@ Datos Despachante / Nº de Despachante = 0723`;
     return null;
   }
 
+
+  /** La glosa que VUCE pone junto al NCM cuando se eligió de la lista (vacía si no). */
+  function glosaNCM() {
+    const sec = seccion('Identificación de la Partida');
+    if (!sec) return '';
+    const m = /glosa\s*:?\s*([^\n]*)/i.exec(sec.innerText || '');
+    return m ? m[1].trim() : '';
+  }
+
+  /** La sugerencia visible (debajo del campo) cuyo texto es el valor buscado. */
+  function sugerencia(input, valor) {
+    const doc = input.ownerDocument;
+    const ri = input.getBoundingClientRect();
+    const v = norm(valor);
+    const cands = [...doc.querySelectorAll('li, div, span, td, tr, a, option, b, strong, p')].filter((el) => {
+      if (el === input || el.contains(input) || !visible(el)) return false;
+      const t = norm(el.tagName === 'OPTION' ? el.text : (el.innerText || el.textContent));
+      if (!t.startsWith(v) || t.length > v.length + 80) return false;
+      const r = el.getBoundingClientRect();
+      return r.top >= ri.top + ri.height / 2 && r.top < ri.bottom + 300 && r.left < ri.right && r.right > ri.left;
+    });
+    return cands.filter((c) => !cands.some((o) => o !== c && c.contains(o)))[0] || null;
+  }
+
+  function tecla(el, key, keyCode) {
+    const win = el.ownerDocument.defaultView;
+    for (const t of ['keydown', 'keypress', 'keyup']) {
+      el.dispatchEvent(new win.KeyboardEvent(t, { key, code: key, keyCode, which: keyCode, bubbles: true, cancelable: true }));
+    }
+  }
+
+  /** El NCM es un campo con sugerencias: hay que elegir la sugerencia, si no VUCE dice "Debe completar el campo NCM". */
+  async function asegurarNCM(valor) {
+    if (!valor) return true;
+    if (glosaNCM()) return true;
+    const input = control('Identificación de la Partida / NCM') || control('NCM');
+    if (!input) return false;
+    for (let intento = 0; intento < 3 && !glosaNCM(); intento++) {
+      if (detener) throw new Error('DETENIDO');
+      const win = input.ownerDocument.defaultView;
+      const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
+      input.focus();
+      disparar(input, 'focus', 'focusin');
+      // escribirlo de nuevo como si se tipeara, para que aparezca la lista
+      setter.call(input, String(valor).slice(0, -1));
+      disparar(input, 'input');
+      setter.call(input, String(valor));
+      disparar(input, 'input');
+      const ult = String(valor).slice(-1);
+      tecla(input, ult, ult.charCodeAt(0));
+      let sug = null;
+      try { sug = await esperar(() => sugerencia(input, valor), 6000, 'la sugerencia del NCM'); } catch (e) {
+        if (e.message === 'DETENIDO') throw e;
+      }
+      if (sug) {
+        if (sug.tagName === 'OPTION') {
+          const sel = sug.parentElement.closest('select');
+          if (sel) { sel.value = sug.value; disparar(sel, 'change'); }
+        }
+        const op = { bubbles: true, cancelable: true, view: win };
+        sug.dispatchEvent(new win.MouseEvent('mouseover', op));
+        sug.dispatchEvent(new win.MouseEvent('mousedown', op));
+        sug.dispatchEvent(new win.MouseEvent('mouseup', op));
+        sug.dispatchEvent(new win.MouseEvent('click', op));
+      } else {
+        // sin lista a la vista: flecha abajo + Enter
+        tecla(input, 'ArrowDown', 40);
+        await sleep(400);
+        tecla(input, 'Enter', 13);
+      }
+      try { await esperar(glosaNCM, 6000, 'la glosa del NCM'); } catch (e) {
+        if (e.message === 'DETENIDO') throw e;
+        disparar(input, 'change', 'blur', 'focusout');
+        await sleep(1500);
+      }
+    }
+    const g = glosaNCM();
+    if (g) log(`NCM ${valor}: ${g}`);
+    return !!g;
+  }
+
   async function pasoFormulario(f) {
     await esperar(enFormulario, 60000, 'el formulario AANI');
     if (!f.operacion) f.operacion = numeroOperacion();
@@ -719,6 +800,8 @@ Datos Despachante / Nº de Despachante = 0723`;
       if (!cambios) break;
       await sleep(1500);
     }
+    const ncm = (lista.find(([k]) => etiq(partirClave(k).campo) === 'ncm') || [])[1];
+    if (ncm && !(await asegurarNCM(ncm))) noEncontrados.push('NCM (elegí el código de la lista que aparece debajo del campo)');
     return { producto, noEncontrados };
   }
 
@@ -1096,7 +1179,7 @@ Datos Despachante / Nº de Despachante = 0723`;
   }
 
   // para las pruebas
-  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, leerFijos: () => leerFijos(), control, textoJunto };
+  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, leerFijos: () => leerFijos(), control, textoJunto, asegurarNCM, glosaNCM };
 
   // ---------------------------------------------------------------- arranque
 
