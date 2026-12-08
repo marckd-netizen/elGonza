@@ -46,7 +46,8 @@ ROLES = [
     ("bruto_total", r"total\s*gr(oss)?\.?\s*w|total\s*gross|bruto\s*total|total\s*gw"),
     ("neto", r"n(e)?t\.?\s*w(eigh)?t|net\s*weight|peso\s*neto|^n\.?\s*w\.?$"),
     ("bruto", r"gr(oss)?\.?\s*w(eigh)?t|gross\s*weight|peso\s*bruto|^g\.?\s*w\.?$"),
-    ("bultos", r"no\.?\s*of\s*(box|ctn|carton|package)|^(ctns|cartons|boxes|bultos|cajas|packages)$"),
+    ("bultos", r"no\.?\s*of\s*(box|ctn|carton|package)|^(ctns|cartons|boxes|bultos|cajas|packages)$|"
+               r"^(qty|quantity|cant\.?)\s*\(\s*(ctns?|cartons?|boxes|cajas|bultos)\s*\)$"),
     ("ctn", r"ctn\s*no|carton\s*no|marks"),
 ]
 
@@ -55,6 +56,12 @@ def _rol(encabezado):
     h = _t(encabezado).lower()
     if not h:
         return None
+    if re.search(r"^(units?|pcs|qty|pieces)\s*(/|per)\s*(ctn|carton|box)", h):   # «UNITS/CTN (PCS)»
+        return "por_caja"
+    if re.fullmatch(r"(qty|quantity|cant\.?)\s*\(\s*(ctns?|cartons?|boxes|cajas|bultos)\s*\)", h):
+        return "bultos"
+    # la unidad entre paréntesis en la segunda fila del encabezado («G.W. (KGS)», «MEAS. (CBM)») no cuenta
+    h = re.sub(r"\s*\((kgs?|kg's|pcs|cbm|usd|us\$|m3)\)\s*$", "", h) or h
     if re.search(r"per\s*(ctn|carton|box)", h):     # «Net Wt Per Ctn»: peso por caja, no el total de la fila
         return None
     for rol, patron in ROLES:
@@ -91,7 +98,9 @@ def _encabezado(filas):
                     "bruto"}
     for i, fila in enumerate(filas[:60]):
         candidatos = [(i, _roles(fila))]
-        if i + 1 < len(filas):
+        if i + 1 < len(filas) and not any(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                          or isinstance(x, str) and re.fullmatch(r"\s*-?\d[\d.,]*\s*", x)
+                                          for x in filas[i + 1]):
             sig = filas[i + 1]
             junto = [" ".join(_t(x) for x in (a, b) if x not in (None, ""))
                      if not any(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (a, b)) else None
@@ -102,7 +111,9 @@ def _encabezado(filas):
             utiles = utiles_roles & set(roles)
             pesos_y_cant = bool({"neto", "bruto", "neto_total", "bruto_total"} & utiles) and \
                 bool({"cant", "total_cant"} & utiles)
-            if (len(utiles) >= 3 or pesos_y_cant) and (not mejor or len(roles) > len(mejor[1])):
+            if (len(utiles) >= 3 or pesos_y_cant) and (not mejor or len(roles) > len(mejor[1]) or
+                                                        fin == mejor[0] + 1 and len(roles) == len(mejor[1])
+                                                        and roles != mejor[1]):
                 mejor = (fin, roles)
     return mejor
 
@@ -168,7 +179,10 @@ def leer_hojas(ruta):
         filas = filas[:i0 + 1] + [x for f in filas[i0 + 1:] for x in _partir(f)]
         h = Hoja(tipo, _texto_encabezado(filas, i0) + "\n" + todo, cols)
         desde = _subencabezado(filas, i0, cols)
-        _items(h, filas[desde:])
+        if tipo == "packing" and "por_caja" in cols and "bultos" in cols:
+            _items_por_caja(h, filas[desde:])
+        else:
+            _items(h, filas[desde:])
         res.append(h)
     return res
 
@@ -205,6 +219,43 @@ def _partir(fila):
     k = numericas.pop()
     return [[(p[i] if len(p) == k else (v if i == 0 or not isinstance(v, (int, float)) else None))
              for p, v in zip(partes, fila)] for i in range(k)]
+
+
+def _items_por_caja(h, filas):
+    """Packing con «UNITS/CTN» y «QTY (CTNS)»: cada renglón con cajas trae el peso de esas cajas; los renglones
+    que siguen sin cajas van en la misma caja (caja mixta) y el peso se reparte por piezas."""
+    c = h.columnas
+
+    def val(fila, rol):
+        j = c.get(rol)
+        return fila[j] if j is not None and j < len(fila) else None
+    bloques = []
+    for fila in filas:
+        if not any(v not in (None, "") for v in fila):
+            continue
+        if any(re.match(r"(?i)^\s*(total|sub\s*total)", _t(v)) for v in fila if v):
+            h.total_fila = fila
+            break
+        codigo = _t(val(fila, "codigo"))
+        if not codigo and not _t(val(fila, "descripcion")):
+            continue
+        cajas = _num(val(fila, "bultos")) or 0
+        por = _num(val(fila, "por_caja")) or 0
+        it = {"nro": "", "codigo": codigo, "descripcion": _t(val(fila, "descripcion")), "tejido": "", "hs": "",
+              "cant": por * cajas if cajas else por, "precio": None, "importe": None,
+              "neto": _num(val(fila, "neto")), "bruto": _num(val(fila, "bruto")), "bultos": cajas or None}
+        if cajas or not bloques:
+            bloques.append([it])
+        else:
+            bloques[-1].append(it)
+    for b in bloques:
+        piezas = sum(it["cant"] or 0 for it in b)
+        if len(b) > 1 and piezas:
+            for rol in ("neto", "bruto"):
+                w = b[0][rol] or 0
+                for it in b:
+                    it[rol] = round(w * (it["cant"] or 0) / piezas, 3)
+        h.items += b
 
 
 def _items(h, filas):

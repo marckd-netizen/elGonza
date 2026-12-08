@@ -91,6 +91,12 @@ def _separar_unidad(palabras):
     """«18pc», «07pcs»: la cantidad pegada a la unidad se separa en dos palabras."""
     res = []
     for p in palabras:
+        # «$0,059», «US$1.218,05»: la moneda pegada al número se separa
+        mm = re.match(r"(US\$|U\$S|R\$|\$|€|£|¥)(\d[\d.,]*\d|\d)$", p.texto)
+        if mm:
+            corte = p.x0 + (p.x1 - p.x0) * len(mm.group(1)) / len(p.texto)
+            res += [Palabra(mm.group(1), p.x0, corte, p.top, p.ocr), Palabra(mm.group(2), corte, p.x1, p.top, p.ocr)]
+            continue
         m = CANT_PEGADA.match(p.texto)
         if m:
             corte = p.x0 + (p.x1 - p.x0) * len(m.group(1)) / len(p.texto)
@@ -217,7 +223,7 @@ MESES_LARGOS = dict(MESES, FEV=2, MAI=5, OUT=10, DEZ=12)
 
 def _fecha(texto):
     """Fecha de la factura en dd/mm/aaaa (busca después de DATE / FECHA)."""
-    for m in re.finditer(r"(?i)\b(?:DATE|FECHA|DATED)\b\s*[:.]?\s*(.{0,30})", texto):
+    for m in re.finditer(r"(?i)(?:\b(?:DATE|FECHA|DATED)\b|日期)\s*[:.：]?\s*(.{0,30})", texto):
         f = _leer_fecha(m.group(1))
         if f:
             return f
@@ -258,6 +264,10 @@ def _leer_fecha(s):
 
 
 def _numero_factura(texto):
+    # facturas chinas: «发票编号 MRR10» (número de factura) o «发票号码: …»
+    m = re.search(r"发\s*票\s*(?:编\s*号|号\s*码?)\s*[:：]?\s*([A-Z0-9][A-Z0-9\-/]*\d[A-Z0-9\-/]*)", texto)
+    if m:
+        return m.group(1)
     # «Invoice No: & Date 08 dated 30/07/2026», «AO4347 DTD 01.08.2026»: el número puede ser corto
     m = re.search(r"(?i)\bINVOICE\s*NO\.?\s*:?\s*&\s*DATE\s*:?\s*([A-Z0-9][A-Z0-9\-/]*)\s+(?:DATED|DTD|DT)\b", texto)
     if m:
@@ -268,6 +278,15 @@ def _numero_factura(texto):
 
 
 # --- renglones de ítems ------------------------------------------------------
+def _redondeo_precio(texto, precio):
+    """Error posible del precio unitario por estar redondeado («$0,059» cuando es 0,05887): media unidad de su último
+    decimal, si tiene 3 decimales o más (con 2 el importe tiene que cerrar al centavo). 0 si no aplica."""
+    m = re.search(r"[.,](\d+)$", texto)
+    if not m or len(m.group(1)) < 3 or precio >= 1000:
+        return 0
+    return 0.5 * 10 ** -len(m.group(1))
+
+
 def _triple(nums):
     """(i_cant, i_precio, i_importe, cant, precio, importe) con cant × precio = importe; el importe a la derecha."""
     mejor = None
@@ -278,9 +297,11 @@ def _triple(nums):
                     for a in nums[i].valores:
                         for c in nums[j].valores:
                             # cantidad 1: precio e importe iguales («$ 15.61  1  $ 15.61»), con el 1 escrito tal cual
-                            uno = (a == 1 and re.fullmatch(r"1(?:[.,]0+)?", nums[i].texto) and c == t) or \
+                            uno = (a == 1 and re.fullmatch(r"1(?:[.,]0+)?", nums[i].texto)
+                                   and abs(c - t) <= max(1e-9, _redondeo_precio(nums[j].texto, c) + 0.005)) or \
                                   (c == 1 and re.fullmatch(r"1(?:[.,]0+)?", nums[j].texto) and a == t)
-                            if not uno and (1 in (a, c) or t in (a, c)) or abs(a * c - t) > max(0.011, 0.0005 * t):
+                            if not uno and (1 in (a, c) or t in (a, c)) or \
+                                    abs(a * c - t) > max(0.011, 0.0005 * t, _redondeo_precio(nums[j].texto, c) * a) + 1e-9:
                                 continue
                             # la cantidad va antes que el precio y suele ser la más grande
                             clave = (not uno, k, t, i + j)
@@ -1366,10 +1387,22 @@ def pesos_excel(hojas, lineas, obs):
     orden); si no, sumados por código y repartidos por cantidad; si no, el total repartido por cantidad."""
     from .excel import total_de
     filas = [dict(it) for h in hojas for it in h.items if it.get("neto") or it.get("bruto")]
+    # pesos imposibles (negativos, o bruto 0 con neto): error del packing, se avisa y no se usan
+    for r in filas:
+        if (r["neto"] or 0) < 0 or (r["bruto"] or 0) < 0 or (r["neto"] and r["bruto"] == 0):
+            usa_bruto = (r["bruto"] or 0) > 0
+            obs.append(f"El packing list dice para {r['codigo'] or r['nro']} bruto {r['bruto'] or 0:g} kg y neto "
+                       f"{r['neto'] or 0:g} kg, que no puede ser: "
+                       + ("se toma el bruto y el neto queda sin dato." if usa_bruto else "queda sin peso.")
+                       + " Pedir el peso correcto al proveedor.")
+            r["neto"], r["_malo"] = None, True
+            if not usa_bruto:
+                r["bruto"] = None
+    filas = [r for r in filas if r["neto"] or r["bruto"]]
     for clave, rol in (("neto", "neto_total"), ("bruto", "bruto_total")):
         total = sum(t for t in (total_de(h, rol) for h in hojas) if t is not None) or None
         suma = round(sum(r[clave] or 0 for r in filas), 3)
-        ceros = [r for r in filas if not r[clave]]
+        ceros = [r for r in filas if not r[clave] and not r.get("_malo")]
         if total and ceros and total - suma > 0.005:
             falta = round(total - suma, 3)
             cant = sum(r["cant"] or 0 for r in ceros) or len(ceros)
@@ -1409,12 +1442,26 @@ def pesos_excel(hojas, lineas, obs):
             por_codigo.setdefault(k, [0, 0])
             por_codigo[k][0] += r["neto"] or 0
             por_codigo[k][1] += r["bruto"] or 0
-        if all(_norm(l.codigo) in por_codigo for l in lineas):
+        sobran = {k: v for k, v in por_codigo.items() if k and k not in {_norm(l.codigo) for l in lineas}}
+        if sobran and all(_norm(l.codigo) in por_codigo or not any(_norm(r["codigo"]) == _norm(l.codigo)
+                                                                    for r in filas) for l in lineas):
+            nombres = {_norm(r["codigo"]): r["codigo"] for r in filas}
+            obs.append("El packing list trae productos que no están en la factura: " + ", ".join(
+                f"{nombres.get(k, k)} ({v[1]:,.2f} kg bruto)" for k, v in sobran.items())
+                + ". Su peso no se reparte; revisar si falta en la factura o sobra en el packing.")
+        en_packing = [l for l in lineas if _norm(l.codigo) in por_codigo]
+        if en_packing and len(en_packing) >= 0.5 * len(lineas):
             grupos = {}
-            for l in lineas:
+            for l in en_packing:
                 grupos.setdefault(_norm(l.codigo), []).append(l)
+            faltan = sorted({l.codigo for l in lineas if _norm(l.codigo) not in por_codigo})
+            if faltan:
+                obs.append("Sin peso en el packing list: " + ", ".join(faltan) + ". Completar a mano.")
             for k, ls in grupos.items():
                 _repartir(ls, *por_codigo[k])
+                if not por_codigo[k][0] and not sin_neto:
+                    for l in ls:
+                        l.neto = None
             obs.append("Neto y bruto: el packing list no sigue los renglones de la factura; se sumaron por código y "
                        "se repartieron por cantidad.")
         else:
@@ -1546,7 +1593,8 @@ def controles_factura(f, renglones):
         if not TOTAL.search(r.texto):
             continue
         vals = [v for p in r.palabras if p.es_numero for v in p.valores]
-        cerca = [v for v in vals if abs(v - suma) <= 0.02]
+        # con muchos ítems el redondeo de cada importe puede sumar unos centavos
+        cerca = [v for v in vals if abs(v - suma) <= max(0.02, min(0.5, 0.0025 * len(f.lineas)))]
         if cerca:
             vistos = True
             if all(abs(v - suma) > 0.005 for v in cerca):

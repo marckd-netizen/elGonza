@@ -540,3 +540,40 @@ def test_excel_subencabezado_cajas_mixtas_y_cuadro_de_clasificacion(tmp_path):
     assert [l.bruto for l in f.lineas] == [5.31, 4.69, 2.0]
     assert [l.neto for l in f.lineas] == [4.83, 4.27, 1.82]
     assert f.lineas[0].ncm == "6206.30.00.291L" and "Cuadro" in f.lineas[0].motivo
+
+
+def test_precio_con_moneda_pegada_y_redondeado_y_packing_por_caja(tmp_path):
+    # factura china: «$0,059» (precio redondeado a 3 decimales: 9984 × 0,059 no da justo 587,78)
+    enc = [(237, 100, "ITEM NO."), (329, 100, "DESCRIPTION"), (427, 100, "TOTAL UNITS"), (490, 100, "UNIT PRICE"),
+           (535, 100, "TOTAL AMOUNT"), (300, 60, "Invoice No.: MRR10"), (300, 75, "Date: NOV.05,2026")]
+    filas = [(231, 130, "MRR10-01"), (306, 130, "Frasco gotero"), (440, 130, "9984"), (496, 130, "$0,059"),
+             (548, 130, "$587,78"),
+             (231, 145, "MRR10-07"), (306, 145, "Molde peonia"), (440, 145, "100"), (496, 145, "$1,218"),
+             (548, 145, "$121,80"),
+             (231, 160, "MRR10-27"), (306, 160, "Molde de silicona."), (440, 160, "100"), (496, 160, "$0,660"),
+             (548, 160, "$65,98"),
+             (231, 175, "MRR10-137"), (306, 175, "Ojalillo"), (440, 175, "1"), (496, 175, "$0,203"),
+             (548, 175, "$0,20"),
+             (400, 200, "TOTAL"), (440, 200, "10185,00"), (548, 200, "$775,76")]
+    _pdf(tmp_path / "factura.pdf", [enc + filas])
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["PACKING LIST"])
+    ws.append(["ITEM NO.", "DESCRIPTION", "UNITS/CTN", "QTY", "G.W.", "N.W.", "MEAS."])
+    ws.append([None, None, "(PCS)", "(CTNS)", "(KGS)", "(KGS)", "(CBM)"])
+    ws.append(["MRR10-01", "Frasco", 768, 13, 266.5, 253.5, 0.38])
+    ws.append(["MRR10-07", "Molde", 100, 1, 44.8, 43.8, 0.09])
+    ws.append(["MRR10-27", "Molde", 100])           # en la misma caja que MRR10-07
+    ws.append(["MRR10-137", "Ojalillo", 1, 1, 0, -1, 0.01])
+    ws.append([None, "Total", None, 15, 311.3, 296.3, 0.48])
+    wb.save(tmp_path / "PACKING LIST MRR10.xlsx")
+    (f,) = leer_carpeta(tmp_path, usar_ocr=False)
+    assert (f.numero, f.fecha) == ("MRR10", "05/11/2026")
+    from elgonza.planilla import _fecha, _numero_factura
+    assert _numero_factura("致 RAMIREZ 发票编号 MRR10\nInvoice Number") == "MRR10"
+    assert _fecha("日期\nNOV.05,2026\nDate") == "05/11/2026"
+    assert [(l.codigo, l.cantidad, l.importe) for l in f.lineas] == [
+        ("MRR10-01", 9984, 587.78), ("MRR10-07", 100, 121.8), ("MRR10-27", 100, 65.98), ("MRR10-137", 1, 0.2)]
+    assert [l.bruto for l in f.lineas] == [266.5, 22.4, 22.4, None]
+    assert f.bultos == 15
+    assert any("MRR10-137" in o and "no puede ser" in o for o in f.observaciones)
