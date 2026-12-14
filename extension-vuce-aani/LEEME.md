@@ -7,8 +7,9 @@ baja una planilla:
 |---|---|---|---|---|---|---|---|---|---|
 | 6584227 | BIOACTIVE | EQ-INTERNACIONAL | AANI | 185359 | 900 | 15 | 10 | Carrasco | |
 
-La columna Observación solo se llena cuando algo no salió bien. Viene configurada con el trámite **AANI**
-(DGSA · Certificado provisorio para importación de alimento para animales) y el cliente **EQ-INTERNACIONAL**.
+La columna Observación solo se llena cuando algo no salió bien. Viene configurada con los trámites **AANI**
+(DGSA · Certificado provisorio para importación de alimento para animales) e **INCH** (CJPPU · Pago de tasa
+instrumental médica), y los clientes **EQ-INTERNACIONAL** y **BADESUR**.
 
 ## Instalar (una sola vez)
 
@@ -46,6 +47,21 @@ La configuración (clientes y trámites) se conserva al actualizar.
 - Una columna extra cuyo título es un campo del formulario (por ejemplo `Destino de la Mercadería / Depósito`)
   pisa el valor precargado solo para esa fila.
 
+### INCH: desde el borrador del DUA
+
+Con el trámite **INCH** elegido, en vez de la tabla aparece **Elegir borrador(es)…**: se eligen uno o más PDF de
+borrador (Mega System). Cada borrador es una operación:
+
+- El cliente sale del **RUT del importador** del borrador (tiene que estar en la configuración; de él sale el
+  *Nº de registro de empresa CJPPU*, por ejemplo 5622 para BADESUR).
+- Aparecen todos los ítems con NCM, descripción, cantidad, unidad y CIF. Vienen marcados los que tienen
+  `Cert: INCH` en el borrador; se marcan o desmarcan los que haya que cargar.
+- Al ejecutar, completa arriba RUT y razón social del despachante, el Nº de registro CJPPU y el Giro, y por cada ítem
+  marcado aprieta **+ Agregar**, elige el NCM de la lista (espera la Glosa), pone descripción, cantidad, unidad
+  comercial, valor CIF y tipo de insumo, y **GUARDAR**.
+- Antes de ENVIAR comprueba que el *Total valor CIF* de VUCE dé la suma de los ítems marcados.
+- La planilla guarda operación, descripciones, carpeta, RUT, ítems, NCM y CIF.
+
 ## Configurar clientes y trámites
 
 **Configurar** abre un editor con tres tipos de ficha. Cada una es texto, un campo por línea:
@@ -64,6 +80,9 @@ empiezan con `#` son notas.
   - `[Columnas]`: lo que cambia en cada fila → campo del formulario. `@ingreso` es la combinación Punto de
     ingreso / Transporte. La primera columna se completa antes que todo (en AANI, el registro trae el producto).
   - `[Formulario]`: valores fijos del trámite.
+  - Para trámites que salen del borrador (como INCH): `Entrada = borrador`, `Certificado = INCH` y
+    `Formulario = <un campo propio del formulario>` en `[Opciones]`; `[Ítems]` (dato del borrador = campo de la
+    ventana "Item"), `[Formulario ítem]` (fijos de esa ventana) y `[Unidades]` (unidad del borrador = opción de VUCE).
 
 Qué gana cuando un campo está en varios lados: trámite < común < cliente < cliente para ese trámite < columna de la tabla.
 
@@ -81,4 +100,5 @@ vuelve a cargar, reemplazando o sumando.
 
 `content.js` corre solo en `*.vuce.gub.uy`. Encuentra cada campo por su etiqueta (y su sección), los botones por su
 texto, y guarda el avance y la configuración en el almacenamiento local de la extensión. No manda datos a ningún otro
-lado. `lib/xlsx.mini.min.js` es SheetJS (licencia Apache 2.0) para leer y escribir planillas.
+lado. `lib/xlsx.mini.min.js` es SheetJS (licencia Apache 2.0) para leer y escribir planillas; `lib/pdf.min.js` y
+`lib/pdf.worker.min.js` son PDF.js 3.11 de Mozilla (licencia Apache 2.0) para leer los borradores.

@@ -39,6 +39,7 @@ Datos Despachante / RUT = 217901210010
 Datos Despachante / Nº de Despachante = 0723`;
 
   const CLIENTES_POR_DEFECTO = {
+
     'EQ-INTERNACIONAL': `# [Inicio]: pantalla "Inicio Operación".
 # [Formulario]: campos que van en cualquier trámite de este cliente (si un trámite no tiene el campo, se ignora).
 # [Formulario AANI]: solo para ese trámite (el nombre después de "Formulario" es el del trámite).
@@ -62,9 +63,16 @@ Destino de la Mercadería / Departamento = Montevideo
 Destino de la Mercadería / Seccional = 13
 Destino de la Mercadería / Email = isidorilaura@gmail.com
 Destino de la Mercadería / Teléfono de Contacto = 094453550`,
+    'BADESUR': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 214771440017
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 5622`,
   };
 
   const TRAMITES_POR_DEFECTO = {
+
     AANI: `# [Inicio]: lo que se elige en "Inicio Operación" para este trámite.
 # [Opciones]
 #   Línea = el código de la línea en "Trámites pendientes" donde se aprieta "…" → Ejecutar
@@ -92,6 +100,44 @@ Ingreso = @ingreso
 
 [Formulario]
 Datos / La partida ingresará en forma = Total`,
+    INCH: `# Pago de tasa instrumental médica (CJPPU). Los ítems salen del borrador del DUA (PDF).
+# [Opciones] Entrada = borrador: se eligen uno o más borradores; cada borrador es una operación.
+#   Certificado = los ítems que tienen ese "Cert:" en el borrador vienen marcados para cargar.
+#   Formulario = un campo que solo está en el formulario del trámite (para saber que ya abrió).
+# [Ítems]: el formulario de la ventana "Item" (botón + Agregar): dato del borrador = campo.
+#   Datos del borrador: NCM, Descripción, Cantidad, Unidad, CIF.
+# [Formulario ítem]: valores fijos de la ventana "Item".
+# [Unidades]: unidad del borrador = opción de "Unidad comercial" en VUCE.
+[Inicio]
+Código de régimen = Registro/Especiales
+Entidad = CJPPU
+Trámite = INCH
+
+[Opciones]
+Entrada = borrador
+Línea = INCH
+Certificado = INCH
+Formulario = Nº de registro de empresa CJPPU
+
+[Formulario]
+RUT del despachante = 217901210010
+Razón Social despachante = MICHELINI Y GAMBAROTTA SRL
+Giro = Instrumental Médico
+
+[Ítems]
+NCM = NCM
+Descripción = Descripción
+Cantidad = Cantidad
+Unidad = Unidad comercial
+CIF = Valor CIF
+
+[Formulario ítem]
+Tipo de insumo = Importación instrumental médico
+
+[Unidades]
+UNIDAD = UNIDAD (C/U)
+KILOGRAMO = KIEI
+KILOGRAMOS = KIEI`,
   };
 
   // Las dos combinaciones de ingreso. Se prueban los textos en orden contra las opciones de la lista.
@@ -128,6 +174,15 @@ Datos / La partida ingresará en forma = Total`,
       estado.config = { comun: COMUN_POR_DEFECTO, clientes: { ...CLIENTES_POR_DEFECTO }, tramites: { ...TRAMITES_POR_DEFECTO } };
     }
     delete estado.fijos;
+    // clientes y trámites de fábrica nuevos (los que el usuario borró no vuelven)
+    const vistos = estado.config.vistos || (estado.config.vistos = [...Object.keys(estado.config.clientes).map((k) => 'c:' + k),
+      ...Object.keys(estado.config.tramites).map((k) => 't:' + k)]);
+    for (const [k, v] of Object.entries(CLIENTES_POR_DEFECTO)) {
+      if (!vistos.includes('c:' + k)) { vistos.push('c:' + k); if (!buscarNombre(estado.config.clientes, k)) estado.config.clientes[k] = v; }
+    }
+    for (const [k, v] of Object.entries(TRAMITES_POR_DEFECTO)) {
+      if (!vistos.includes('t:' + k)) { vistos.push('t:' + k); if (estado.config.tramites[k] == null) estado.config.tramites[k] = v; }
+    }
     if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
     if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
     // filas cargadas con la versión anterior (AANI con columnas fijas)
@@ -292,9 +347,9 @@ Datos / La partida ingresará en forma = Total`,
   }
 
   /** El control (input / select / textarea) de la etiqueta `etiqueta` ("Sección / Campo" también vale). */
-  function control(clave) {
+  function control(clave, dentro) {
     const { sec, campo } = partirClave(clave);
-    const raiz = sec ? seccion(sec) : null;
+    const raiz = dentro || (sec ? seccion(sec) : null);
     if (sec && !raiz) return null;
     for (const lab of etiquetas(campo, raiz)) {
       const doc = lab.ownerDocument;
@@ -532,6 +587,12 @@ Datos / La partida ingresará en forma = Total`,
       sugerencias: (opciones.sugerencias || '').split(',').map((x) => x.trim()).filter(Boolean),
       columnas: s.columnas || [],
       formulario: s.formulario || [],
+      borrador: norm(opciones.entrada) === 'borrador',
+      certificado: opciones.certificado || '',
+      marca: opciones.formulario || '',
+      items: s.items || [],
+      formItem: s['formulario item'] || [],
+      unidades: s.unidades || [],
     };
   }
 
@@ -679,6 +740,7 @@ Datos / La partida ingresará en forma = Total`,
   function enFormulario() {
     let d = null;
     try { d = defTramite(tramiteDe(estado.filas[estado.actual])); } catch (e) { return false; }
+    if (d.marca) return !!control(d.marca) && !!buscarTexto('Enviar')[0];
     const col = d.columnas.find(([, campo]) => !esIngreso(campo));
     return col ? !!control(col[1]) : (!!buscarTexto('Enviar')[0] && /n.? de operaci/i.test(norm(textoPagina())));
   }
@@ -848,11 +910,12 @@ Datos / La partida ingresará en forma = Total`,
 
 
   /** La glosa que VUCE pone junto al NCM cuando se eligió de la lista (vacía si no). */
-  function glosaNCM() {
-    const sec = seccion('Identificación de la Partida');
+  function glosaNCM(dentro) {
+    const sec = dentro || seccion('Identificación de la Partida');
     if (!sec) return '';
-    const m = /glosa\s*:?\s*([^\n]*)/i.exec(sec.innerText || '');
-    return m ? m[1].trim() : '';
+    const m = /glosa[ \t]*:?[ \t]*\n?[ \t]*([^\n]*)/i.exec(sec.innerText || '');
+    const v = m ? m[1].trim() : '';
+    return /:\s*$/.test(v) ? '' : v; // la etiqueta siguiente: la glosa está vacía
   }
 
   /** La sugerencia visible (debajo del campo) cuyo texto es el valor buscado. */
@@ -881,13 +944,13 @@ Datos / La partida ingresará en forma = Total`,
    * Campo con lista de sugerencias (como el NCM): hay que elegir de la lista, si no VUCE dice "Debe completar el campo".
    * Para el NCM se comprueba que apareció la Glosa; para otros, que la lista se cerró con el valor puesto.
    */
-  async function asegurarSugerencia(clave, valor) {
+  async function asegurarSugerencia(clave, valor, dentro) {
     if (!valor) return true;
     const esNCM = etiq(partirClave(clave).campo) === 'ncm';
-    const input = control(clave) || control(partirClave(clave).campo);
+    const input = control(clave, dentro) || control(partirClave(clave).campo, dentro);
     if (!input) return false;
-    const listo = esNCM ? glosaNCM : () => !sugerencia(input, valor) && yaTiene(input, valor);
-    if (esNCM && glosaNCM()) return true;
+    const listo = esNCM ? () => glosaNCM(dentro) : () => !sugerencia(input, valor) && yaTiene(input, valor);
+    if (esNCM && glosaNCM(dentro)) return true;
     for (let intento = 0; intento < 3 && (intento === 0 || !listo()); intento++) {
       if (detener) throw new Error('DETENIDO');
       const win = input.ownerDocument.defaultView;
@@ -927,8 +990,243 @@ Datos / La partida ingresará en forma = Total`,
         await sleep(1500);
       }
     }
-    if (esNCM && glosaNCM()) log(`NCM ${valor}: ${glosaNCM()}`);
+    if (esNCM && glosaNCM(dentro)) log(`NCM ${valor}: ${glosaNCM(dentro).slice(0, 80)}`);
     return !!listo();
+  }
+
+  // ---------------------------------------------------------------- borrador del DUA (PDF)
+
+  /** Texto de un PDF, línea por línea (en el orden de la hoja), con pdf.js. */
+  async function textoPdf(buf) {
+    const lib = globalThis.pdfjsLib;
+    if (!lib) throw new Error('no está cargado el lector de PDF (lib/pdf.min.js)');
+    const pdf = await lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+    const lineas = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const pag = await pdf.getPage(p);
+      const tc = await pag.getTextContent();
+      const filas = [];
+      for (const it of tc.items) {
+        if (!it.str || !it.str.trim()) continue;
+        const x = it.transform[4]; const y = it.transform[5];
+        let f = filas.find((r) => Math.abs(r.y - y) < 2.5);
+        if (!f) { f = { y, items: [] }; filas.push(f); }
+        f.items.push({ x, w: it.width || 0, s: it.str });
+      }
+      filas.sort((a, b) => b.y - a.y);
+      for (const f of filas) {
+        f.items.sort((a, b) => a.x - b.x);
+        let txt = ''; let fin = null;
+        for (const it of f.items) {
+          if (fin !== null) txt += it.x - fin > 6 ? '   ' : (it.x - fin > 0.8 ? ' ' : '');
+          txt += it.s;
+          fin = it.x + it.w;
+        }
+        lineas.push(txt);
+      }
+    }
+    return lineas.join('\n');
+  }
+
+  const numBorrador = (s) => {
+    const n = parseFloat(numero(String(s || '').trim()));
+    return Number.isFinite(n) ? String(Math.round(n * 1000) / 1000) : '';
+  };
+
+  /** Lee del texto del borrador: carpeta, RUT e importador, y cada ítem (NCM, descripción, cantidad, unidad, CIF). */
+  function parsearBorrador(texto) {
+    const lineas = texto.replace(/\r/g, '').split('\n')
+      // fuera los encabezados de cada hoja
+      .filter((l) => !/Borrador D\.U\.A\.|Ref\.Cli\.:|^\s*-{20,}\s*$/.test(l));
+    const todo = lineas.join('\n');
+    const r = { carpeta: '', rut: '', importador: '', items: [] };
+    const mc = /Correlativo:\s*(\d+)/.exec(texto) || /Carpeta\s*:\s*(\d+)/.exec(texto);
+    if (mc) r.carpeta = mc[1];
+    const mi = /Importador\.?\s*:.*?R\.?U\.?T\.?\s*(\d{12})\s+(.+?)(?:\s{2,}|$)/m.exec(todo);
+    if (mi) { r.rut = mi[1]; r.importador = mi[2].trim(); }
+    const mt = /Totales:\s*CIF U\$S:\s*([\d.,]+)/.exec(todo);
+    if (mt) r.cifTotal = numBorrador(mt[1]);
+    // bloques de ítems: "  1   9018.39.10.00 ..."
+    const inicios = [];
+    lineas.forEach((l, i) => { if (/^\s*\d{1,3}\s+\d{4}\.\d{2}\.\d{2}\.\d{2}\b/.test(l)) inicios.push(i); });
+    inicios.forEach((ini, k) => {
+      const bloque = lineas.slice(ini, k + 1 < inicios.length ? inicios[k + 1] : lineas.length);
+      const b = bloque.join('\n');
+      const m0 = /^\s*(\d{1,3})\s+(\d{4})\.(\d{2})\.(\d{2})\.(\d{2})/.exec(bloque[0]);
+      const it = { n: m0[1], ncm: m0[2] + m0[3] + m0[4] + m0[5], desc: '', cant: '', unidad: '', cif: '', inch: false, usar: true };
+      const cc = /Cant\.\s*Comercial:\s*(\d{3})\s+(.+?)\s+([\d.,]+)\s*$/m.exec(b);
+      if (cc) { it.unidad = cc[2].trim(); it.cant = numBorrador(cc[3]); }
+      const cif = /CIF U\$S:\s*([\d.,]+)/.exec(b);
+      if (cif) it.cif = numBorrador(cif[1]);
+      const di = bloque.findIndex((l) => /Descripci[oó]n:/.test(l));
+      if (di >= 0) {
+        const partes = [bloque[di].replace(/^.*Descripci[oó]n:\s*/, '')];
+        for (let j = di + 1; j < bloque.length; j++) {
+          const l = bloque[j].trim();
+          if (!l || /^It:/.test(l) || /^[A-Z][\w. ]{1,20}:/.test(l)) break;
+          partes.push(l);
+        }
+        it.desc = partes.join(' ').replace(/\s+/g, ' ').replace(/[\s.\-]+$/, '').trim();
+      }
+      it.inch = /Cert:\s*INCH\b/.test(b);
+      const certs = [...b.matchAll(/Cert:\s*([A-Z0-9]{3,5})\b/g)].map((m) => m[1]);
+      it.certs = [...new Set(certs)];
+      r.items.push(it);
+    });
+    return r;
+  }
+
+  /** Completa los campos de la lista (una o varias vueltas, porque algunas listas recargan otras). */
+  async function completarLista(lista, dentro) {
+    const noEncontrados = [];
+    for (let vuelta = 0; vuelta < 3; vuelta++) {
+      noEncontrados.length = 0;
+      let cambios = 0;
+      for (const [k, v, opcional] of lista) {
+        if (detener) throw new Error('DETENIDO');
+        if (v === '' || v == null) continue;
+        const c = dentro ? control(k, dentro) || control(partirClave(k).campo, dentro) : (controlFlexible(k) || {}).c;
+        if (!c) { if (!opcional) noEncontrados.push(k); continue; }
+        if (c.tagName === 'SELECT' && !opcion(c, v)) {
+          try { await esperar(() => opcion(c, v), 8000, k); } catch (e) {
+            if (e.message === 'DETENIDO') throw e;
+            noEncontrados.push(`${k} (no hay la opción "${[].concat(v)[0]}")`); continue;
+          }
+        }
+        if (!yaTiene(c, v)) {
+          poner(c, v);
+          cambios++;
+          await sleep(c.tagName === 'SELECT' ? 1200 : 250);
+        }
+      }
+      if (!cambios) break;
+      await sleep(1500);
+    }
+    return noEncontrados;
+  }
+
+  /** La ventana "Item" abierta (la que tiene NCM, Cantidad… y Cancelar). */
+  function ventanaItem(d) {
+    const campos = d.items.map(([, campo]) => campo);
+    for (const canc of buscarTexto('Cancelar')) {
+      for (let p = canc.parentElement, i = 0; p && i < 12; p = p.parentElement, i++) {
+        if (p.querySelectorAll(SEL_CONTROL).length < 3) continue;
+        const ok = campos.filter((c) => etiquetas(c, p).length).length;
+        if (ok >= Math.min(3, campos.length)) return p;
+      }
+    }
+    return null;
+  }
+
+  /** Cuántas filas de la tabla de ítems ya tienen este NCM. */
+  function filasConNCM(ncm) {
+    let n = 0;
+    for (const doc of documentos()) {
+      for (const tr of doc.querySelectorAll('tr')) {
+        if (!visible(tr)) continue;
+        if ([...tr.children].some((td) => (td.innerText || td.textContent || '').trim() === ncm)) n++;
+      }
+    }
+    return n;
+  }
+
+  function totalCIF() {
+    const t = textoJunto('Total valor CIF');
+    const n = parseFloat(String(t).replace(/,/g, ''));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  async function pasoFormularioBorrador(f, d, lista) {
+    // 1) los datos de arriba (cliente, despachante, giro…)
+    const noEncontrados = await completarLista(lista);
+    // 2) los ítems, uno por uno con "+ Agregar"
+    const usar = (f.items || []).filter((it) => it.usar);
+    const vistos = {};
+    for (const it of usar) {
+      if (detener) throw new Error('DETENIDO');
+      vistos[it.ncm] = (vistos[it.ncm] || 0) + 1;
+      if (filasConNCM(it.ncm) >= vistos[it.ncm]) { log(`Ítem ${it.n} (${it.ncm}) ya está cargado.`); continue; }
+      const ag = await esperar(() => buscarTexto('+ Agregar')[0] || buscarTexto('Agregar')[0], 15000, 'el "+ Agregar" de los ítems');
+      clic(ag);
+      const v = await esperar(() => ventanaItem(d), 20000, 'la ventana "Item"');
+      await sleep(600);
+      const dato = { ncm: it.ncm, descripcion: it.desc, cantidad: it.cant, unidad: unidadVUCE(d, it.unidad), cif: it.cif };
+      const valores = d.items.map(([k, campo]) => [campo, dato[etiq(k).replace(/\s/g, '')] != null ? dato[etiq(k).replace(/\s/g, '')] : '']);
+      const campoNCM = (d.items.find(([k]) => etiq(k) === 'ncm') || [])[1];
+      // el NCM primero, eligiéndolo de la lista
+      if (campoNCM && !(await asegurarSugerencia(campoNCM, it.ncm, v))) {
+        noEncontrados.push(`ítem ${it.n}: NCM ${it.ncm} (elegilo de la lista)`);
+      }
+      const faltan = await completarLista(valores.filter(([c]) => c !== campoNCM).concat(d.formItem), v);
+      faltan.forEach((x) => noEncontrados.push(`ítem ${it.n}: ${x}`));
+      const g = await esperar(() => buscarTexto('Guardar').filter((e) => v.contains(e))[0], 10000, 'el "Guardar" de la ventana "Item"');
+      clic(g.closest('a, button') || g);
+      try {
+        await esperar(() => !ventanaItem(d), 15000, 'que se cierre la ventana "Item"');
+      } catch (e) {
+        if (e.message === 'DETENIDO') throw e;
+        const resp = await preguntar(`La ventana "Item" del ítem ${it.n} (${it.ncm} · ${it.desc}) no se cerró: revisala, `
+          + 'apretá GUARDAR en la ventana y después Continuar (o Saltear esta para no enviar).');
+        if (resp === 'detener') throw new Error('DETENIDO');
+        if (resp !== 'continuar') throw new Error('SALTEADO');
+        estado.pausa = null;
+      }
+      log(`Ítem ${it.n}: ${it.ncm} · ${it.desc} · ${it.cant} ${it.unidad} · CIF ${it.cif}`);
+      await sleep(1000);
+    }
+    // 3) el total CIF tiene que dar la suma de los ítems
+    const suma = Math.round(usar.reduce((a, it) => a + (parseFloat(it.cif) || 0), 0) * 100) / 100;
+    const tot = totalCIF();
+    if (tot !== null && Math.abs(tot - suma) > 0.011) noEncontrados.push(`el Total valor CIF de VUCE (${tot}) no da la suma de los ítems (${suma})`);
+    return { producto: f.producto, conProducto: false, noEncontrados };
+  }
+
+  /** La opción de "Unidad comercial" para la unidad del borrador, según [Unidades] del trámite. */
+  function unidadVUCE(d, unidad) {
+    const u = (d.unidades.find(([k]) => norm(k) === norm(unidad)) || [])[1];
+    return u ? [u, unidad] : unidad;
+  }
+
+  /** Arma las filas de trabajo (una por borrador) a partir de los PDF elegidos. */
+  async function leerBorradores(files) {
+    const d = defTramite(estado.tramite);
+    const filas = [];
+    for (const file of files) {
+      const r = { cliente: '', tramite: d.nombre, valores: {}, ingreso: '', extra: {}, items: [], estado: 'pendiente', operacion: '', producto: '', detalle: '' };
+      try {
+        const b = parsearBorrador(await textoPdf(await file.arrayBuffer()));
+        if (!b.items.length) throw new Error('no encontré ítems en el PDF');
+        const conCert = d.certificado ? b.items.filter((it) => (it.certs || []).includes(d.certificado.toUpperCase())) : [];
+        for (const it of b.items) it.usar = conCert.length ? conCert.includes(it) : true;
+        r.items = b.items;
+        r.valores = { Carpeta: b.carpeta || file.name, RUT: b.rut, Importador: b.importador };
+        r.cifTotal = b.cifTotal;
+        r.cliente = buscarCliente(b.rut);
+        if (!r.cliente) {
+          r.estado = 'error';
+          r.detalle = `El cliente RUT ${b.rut} (${b.importador}) no está configurado: agregalo con Configurar → + Cliente`;
+        }
+      } catch (e) {
+        r.valores = { Carpeta: file.name };
+        r.estado = 'error';
+        r.detalle = 'No pude leer el borrador: ' + e.message;
+      }
+      actualizarResumen(r);
+      filas.push(r);
+    }
+    return filas;
+  }
+
+  /** Lo que va a la planilla para una fila de borrador: ítems elegidos y CIF. */
+  function actualizarResumen(f) {
+    if (!f.items) return;
+    const usar = f.items.filter((it) => it.usar);
+    f.valores['Ítems'] = usar.map((it) => it.n).join(', ');
+    f.valores['NCM'] = usar.map((it) => it.ncm).join(', ');
+    f.valores['CIF'] = String(Math.round(usar.reduce((a, it) => a + (parseFloat(it.cif) || 0), 0) * 100) / 100);
+    f.producto = usar.map((it) => it.desc).join(' / ');
+    if (f.estado === 'pendiente' && !usar.length) { f.estado = 'error'; f.detalle = 'No hay ítems marcados para cargar'; }
+    if (f.estado === 'error' && usar.length && f.detalle === 'No hay ítems marcados para cargar') { f.estado = 'pendiente'; f.detalle = ''; }
   }
 
   async function pasoFormulario(f) {
@@ -937,6 +1235,7 @@ Datos / La partida ingresará en forma = Total`,
     if (!f.operacion) f.operacion = numeroOperacion();
     await sleep(1000);
     const lista = valoresFormulario(f);
+    if (d.borrador) return pasoFormularioBorrador(f, d, lista);
     // 1) la primera columna sola (p. ej. el registro: VUCE busca el producto con él)
     const primera = lista[0];
     if (primera) {
@@ -1257,6 +1556,7 @@ Datos / La partida ingresará en forma = Total`,
     .log { font-family: Consolas, monospace; font-size: 11px; background: #f6f8fa; padding: 6px; height: 100px;
       overflow: auto; white-space: pre-wrap; border-radius: 4px; }
     .nota { font-size: 11px; color: #666; margin: 4px 0; }
+    label.it { display: block; font-size: 12px; margin: 2px 0; }
     .conf { border: 1px solid #d6dee8; border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: #fafcff; }
     select { font-size: 13px; padding: 2px 4px; }
     label.chk { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
@@ -1340,13 +1640,16 @@ Datos / La partida ingresará en forma = Total`,
     const ok = estado.filas.filter((f) => f.estado === 'ok').length;
     const pend = estado.filas.filter((f) => f.estado === 'pendiente').length;
     const dis = estado.corriendo ? 'disabled' : '';
-    let cols = [];
-    try { cols = defTramite(estado.tramite).columnas.map(([n]) => n); } catch (e) { /* nada */ }
+    let cols = []; let conBorrador = false;
+    try { const dt = defTramite(estado.tramite); cols = dt.columnas.map(([n]) => n); conBorrador = dt.borrador; } catch (e) { /* nada */ }
     const filas = estado.filas.map((f, i) => `
       <tr class="${i === estado.actual ? 'act' : ''}">
         <td>${i + 1}</td>
         <td>${esc(tramiteDe(f))}<div class="det">${esc(clienteDe(f))}</div></td>
-        <td>${Object.entries(f.valores || {}).map(([k, v]) => `<span title="${esc(k)}">${esc(v)}</span>`).join(' · ')}</td>
+        <td>${f.items ? `<b>${esc(f.valores.Carpeta)}</b> · ${esc(f.valores.Importador || '')}${f.items.map((it, j) => `
+            <label class="it"><input type="checkbox" data-f="${i}" data-it="${j}" ${it.usar ? 'checked' : ''} ${f.estado === 'pendiente' || f.detalle === 'No hay ítems marcados para cargar' ? '' : 'disabled'}>
+            ${esc(it.n)} · ${esc(it.ncm)} · ${esc(it.desc)} · ${esc(it.cant)} ${esc(it.unidad)} · CIF ${esc(it.cif)}</label>`).join('')}`
+          : Object.entries(f.valores || {}).map(([k, v]) => `<span title="${esc(k)}">${esc(v)}</span>`).join(' · ')}</td>
         <td class="${f.estado}">${f.estado === 'ok' ? esc(f.operacion) : f.estado === 'pendiente'
           ? (i === estado.actual ? (estado.pausa ? 'Esperando' : 'Trabajando…') : '—') : f.estado === 'revisar' ? 'Revisar' : 'Error'}
           ${f.producto ? `<div class="det">${esc(f.producto)}</div>` : ''}${f.detalle ? `<div class="det">${esc(f.detalle)}</div>` : ''}</td>
@@ -1376,14 +1679,19 @@ Datos / La partida ingresará en forma = Total`,
               <button class="b" id="bImportar" ${dis}>Importar…</button>
               <input type="file" id="iConfig" accept=".json"></div>
           </div>` : ''}
-          <div class="nota">Pegá las filas desde Excel con las columnas <b>${esc(cols.join(', '))}</b>
+          ${conBorrador ? `<div class="nota">Elegí uno o más borradores del DUA (PDF). Cada borrador es una operación;
+            el cliente sale del RUT del importador. Después marcá qué ítems cargar.</div>
+          <div class="fila">
+            <button class="b" id="bBorrador" ${dis}>Elegir borrador(es)…</button>
+            <input type="file" id="iBorrador" multiple accept=".pdf">
+          </div>` : `<div class="nota">Pegá las filas desde Excel con las columnas <b>${esc(cols.join(', '))}</b>
             (opcional: <b>Cliente</b> y <b>Trámite</b> por fila) o elegí un archivo.</div>
           <textarea id="tPegar" rows="4" placeholder="${esc(cols.join('\t'))}" ${dis}></textarea>
           <div class="fila">
             <button class="b" id="bPegar" ${dis}>Cargar lo pegado</button>
             <button class="b" id="bArchivo" ${dis}>Elegir planilla…</button>
             <input type="file" id="iArchivo" accept=".xlsx,.xls,.xlsm,.csv,.ods">
-          </div>
+          </div>`}
           ${estado.filas.length ? `<table><tr><th>#</th><th>Trámite</th><th>Datos</th><th>Operación</th></tr>${filas}</table>
             <div class="nota">${ok} enviada(s) · ${pend} pendiente(s) · ${estado.filas.length} en total</div>` : ''}
           ${estado.pausa ? `<div class="pausa">${esc(estado.pausa)}
@@ -1450,16 +1758,34 @@ Datos / La partida ingresará en forma = Total`,
         try { await importarConfig(file); } catch (err) { alert('No pude importar: ' + err.message); }
       };
     }
-    $('bPegar').onclick = () => {
-      const t = $('tPegar').value; $('tPegar').blur();
-      try { cargarFilas(leerPegado(t)); } catch (err) { alert(err.message); }
-    };
-    $('bArchivo').onclick = () => $('iArchivo').click();
-    $('iArchivo').onchange = async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      try { cargarFilas(await leerArchivo(file)); } catch (err) { alert('No pude leer la planilla: ' + err.message); }
-    };
+    if ($('bPegar')) {
+      $('bPegar').onclick = () => {
+        const t = $('tPegar').value; $('tPegar').blur();
+        try { cargarFilas(leerPegado(t)); } catch (err) { alert(err.message); }
+      };
+      $('bArchivo').onclick = () => $('iArchivo').click();
+      $('iArchivo').onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try { cargarFilas(await leerArchivo(file)); } catch (err) { alert('No pude leer la planilla: ' + err.message); }
+      };
+    }
+    if ($('bBorrador')) {
+      $('bBorrador').onclick = () => $('iBorrador').click();
+      $('iBorrador').onchange = async (e) => {
+        const files = [...e.target.files];
+        if (!files.length) return;
+        try { cargarFilas(await leerBorradores(files)); } catch (err) { alert('No pude leer el borrador: ' + err.message); }
+      };
+    }
+    for (const chk of raiz.querySelectorAll('input[data-it]')) {
+      chk.onchange = () => {
+        const f = estado.filas[+chk.dataset.f];
+        f.items[+chk.dataset.it].usar = chk.checked;
+        actualizarResumen(f);
+        guardar(); render();
+      };
+    }
     $('cPausa').onchange = (e) => { estado.pausarAntes = e.target.checked; guardar(); };
     $('bIniciar').onclick = () => {
       const pendientes = estado.filas.filter((f) => f.estado === 'pendiente');
@@ -1493,7 +1819,7 @@ Datos / La partida ingresará en forma = Total`,
   }
 
   // para las pruebas
-  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, control, textoJunto, asegurarSugerencia, glosaNCM, valoresFormulario, valoresInicio, defTramite, estado: () => estado };
+  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, control, textoJunto, asegurarSugerencia, glosaNCM, valoresFormulario, valoresInicio, defTramite, parsearBorrador, textoPdf, estado: () => estado };
 
   // ---------------------------------------------------------------- arranque
 

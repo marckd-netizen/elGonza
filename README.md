@@ -157,6 +157,6 @@ con la sesión abierta del usuario y devuelve una planilla con el VU de cada arc
 ## Trámites en VUCE (extensión de Chrome)
 
 En `extension-vuce-aani/` hay una extensión de Chrome que carga trámites en VUCE (viene con AANI, alimento para
-animales) uno por cada fila de una tabla, con datos precargados por cliente y por trámite, y devuelve una planilla con
+animales, desde una tabla, e INCH, tasa de instrumental médico, desde el borrador del DUA en PDF) uno por fila o por borrador, con datos precargados por cliente y por trámite, y devuelve una planilla con
 el número de operación y el producto de cada uno. Se pueden sumar clientes y trámites desde el panel. Instalación y uso en
 [extension-vuce-aani/LEEME.md](extension-vuce-aani/LEEME.md).
