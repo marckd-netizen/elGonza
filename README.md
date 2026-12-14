@@ -154,9 +154,9 @@ En `extension-licencias-textiles/` hay una extensión de Chrome que sube varias 
 con la sesión abierta del usuario y devuelve una planilla con el VU de cada archivo. Instalación y uso en
 [extension-licencias-textiles/LEEME.md](extension-licencias-textiles/LEEME.md).
 
-## AANI en VUCE (extensión de Chrome)
+## Trámites en VUCE (extensión de Chrome)
 
-En `extension-vuce-aani/` hay una extensión de Chrome que carga en VUCE un certificado AANI (alimento para animales)
-por cada fila de una tabla (registro, CIF, kg bruto y neto, ingreso por Carrasco o Montevideo) y devuelve una planilla
-con el número de operación y la denominación comercial de cada uno. Instalación y uso en
+En `extension-vuce-aani/` hay una extensión de Chrome que carga trámites en VUCE (viene con AANI, alimento para
+animales) uno por cada fila de una tabla, con datos precargados por cliente y por trámite, y devuelve una planilla con
+el número de operación y el producto de cada uno. Se pueden sumar clientes y trámites desde el panel. Instalación y uso en
 [extension-vuce-aani/LEEME.md](extension-vuce-aani/LEEME.md).

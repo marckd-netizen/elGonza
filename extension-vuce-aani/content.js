@@ -1,17 +1,19 @@
 /*
- * elGonza · VUCE AANI
+ * elGonza · VUCE trámites
  *
- * Carga en VUCE (portal.vuce.gub.uy), con la sesión ya abierta del usuario, un
- * certificado AANI (DGSA · Certificado provisorio para importación de alimento
- * para animales) por cada fila de una tabla, y arma una planilla con
- * "operación | denominación comercial | registro".
+ * Carga trámites en VUCE (portal.vuce.gub.uy), con la sesión ya abierta del usuario,
+ * uno por cada fila de una tabla, y arma una planilla con
+ * "operación | producto | cliente | trámite | datos de la fila".
  *
- * El flujo que automatiza (igual que a mano):
- *   INICIAR TRAMITE → Inicio Operación: Tipo de documento, Nro Documento,
- *   Código de régimen, Entidad, Trámite → CONFIRMAR → Operación NNNN:
- *   "…" en la línea AANI → Ejecutar → formulario (Número de Registro, Monto CIF,
- *   Kilogramos Bruto y Neto, Punto de ingreso / Transporte, y los valores fijos)
- *   → ENVIAR.
+ * Qué se completa sale de la configuración (editable en el panel, "Configurar"):
+ *   - Común: lo que va en todos (datos del despachante).
+ *   - Clientes: [Inicio] (RUT), [Formulario] general y [Formulario <TRÁMITE>] propio de cada trámite.
+ *   - Trámites: [Inicio] (régimen, entidad, trámite), [Opciones] (línea, producto, sugerencias),
+ *     [Columnas] (lo que cambia por fila → campo del formulario) y [Formulario] (fijos del trámite).
+ *
+ * El flujo (igual que a mano):
+ *   INICIAR TRAMITE → Inicio Operación → CONFIRMAR → "…" en la línea del trámite → Ejecutar →
+ *   formulario → ENVIAR.
  *
  * Todo el estado queda en chrome.storage.local, así si la página se recarga
  * en el medio el proceso sigue desde donde estaba.
@@ -26,17 +28,29 @@
   const URL_INICIO = 'https://portal.vuce.gub.uy/VUCE/servlet/com.vuce.landingdespachanteperformance';
   const YO = Math.random().toString(36).slice(2);
 
-  const FIJOS_POR_DEFECTO = `[Inicio]
+  // ---- configuración por defecto: datos comunes, clientes y trámites (cada uno es un texto "Sección / Campo = valor")
+  const COMUN_POR_DEFECTO = `# Lo que va igual en todos los trámites y clientes (datos del despachante).
+[Formulario]
+Datos Despachante / Nombre = MICHELINI Y GAMBAROTTA SRL
+Datos Despachante / Dirección = MISIONES 1486 PISO 7
+Datos Despachante / Teléfono = 29155646
+Datos Despachante / Email = import@michelini.com.uy
+Datos Despachante / RUT = 217901210010
+Datos Despachante / Nº de Despachante = 0723`;
+
+  const CLIENTES_POR_DEFECTO = {
+    'EQ-INTERNACIONAL': `# [Inicio]: pantalla "Inicio Operación".
+# [Formulario]: campos que van en cualquier trámite de este cliente (si un trámite no tiene el campo, se ignora).
+# [Formulario AANI]: solo para ese trámite (el nombre después de "Formulario" es el del trámite).
+[Inicio]
 Tipo de documento = RUT
 Nro Documento = 216456390013
-Código de régimen = Registro/Especiales
-Entidad = MGAP
-Trámite = AANI
 
 [Formulario]
 Datos del Beneficiario / Teléfono = 095764038
 Datos del Beneficiario / Email = isidorilaura@gmail.com
-Datos / La partida ingresará en forma = Total
+
+[Formulario AANI]
 Datos / País de Origen = IRLANDA (EIRE)
 Datos / Provincia o Estado de Origen = NEWBRIDGE
 Datos / País de Procedencia = IRLANDA (EIRE)
@@ -47,13 +61,38 @@ Destino de la Mercadería / Dirección = República de Corea 3499
 Destino de la Mercadería / Departamento = Montevideo
 Destino de la Mercadería / Seccional = 13
 Destino de la Mercadería / Email = isidorilaura@gmail.com
-Destino de la Mercadería / Teléfono de Contacto = 094453550
-Datos Despachante / Nombre = MICHELINI Y GAMBAROTTA SRL
-Datos Despachante / Dirección = MISIONES 1486 PISO 7
-Datos Despachante / Teléfono = 29155646
-Datos Despachante / Email = import@michelini.com.uy
-Datos Despachante / RUT = 217901210010
-Datos Despachante / Nº de Despachante = 0723`;
+Destino de la Mercadería / Teléfono de Contacto = 094453550`,
+  };
+
+  const TRAMITES_POR_DEFECTO = {
+    AANI: `# [Inicio]: lo que se elige en "Inicio Operación" para este trámite.
+# [Opciones]
+#   Línea = el código de la línea en "Trámites pendientes" donde se aprieta "…" → Ejecutar
+#   Producto = el texto que VUCE muestra y se guarda en la planilla
+#   Sugerencias = campos donde hay que elegir de la lista que aparece al escribir (separados por coma)
+# [Columnas]: lo que cambia en cada fila de la tabla → campo del formulario.
+#   "@ingreso" = Montevideo/Marítimo o Carrasco/Aéreo (Punto de ingreso al País + Identificación del Transporte)
+# [Formulario]: valores fijos del trámite (los del cliente los pisan).
+[Inicio]
+Código de régimen = Registro/Especiales
+Entidad = MGAP
+Trámite = AANI
+
+[Opciones]
+Línea = AANI
+Producto = Datos / Denominación comercial del alimento
+Sugerencias = Identificación de la Partida / NCM
+
+[Columnas]
+Registro = Datos / Número de Registro
+Monto CIF = Datos / Monto CIFF (U$S)
+Kg bruto = Datos / Kilogramos Bruto
+Kg neto = Datos / Kilogramos Neto
+Ingreso = @ingreso
+
+[Formulario]
+Datos / La partida ingresará en forma = Total`,
+  };
 
   // Las dos combinaciones de ingreso. Se prueban los textos en orden contra las opciones de la lista.
   const INGRESOS = {
@@ -64,7 +103,7 @@ Datos Despachante / Nº de Despachante = 0723`;
   // ---------------------------------------------------------------- estado
 
   let estado = {
-    filas: [],          // {registro, cif, bruto, neto, ingreso, extra:{campo:valor}, estado, operacion, producto, detalle}
+    filas: [],          // {cliente, tramite, valores:{columna:valor}, ingreso, extra:{campo:valor}, estado, operacion, producto, detalle}
     corriendo: false,
     actual: -1,
     paso: '',
@@ -72,7 +111,9 @@ Datos Despachante / Nº de Despachante = 0723`;
     pausarAntes: true,
     pausa: null,
     urlInicio: '',
-    fijos: FIJOS_POR_DEFECTO,
+    config: null,       // {comun, clientes:{nombre:texto}, tramites:{nombre:texto}}
+    cliente: '',
+    tramite: '',
     log: [],
   };
   let detener = false;
@@ -83,6 +124,19 @@ Datos Despachante / Nº de Despachante = 0723`;
   const cargar = async () => {
     const r = await chrome.storage.local.get(CLAVE);
     if (r[CLAVE]) estado = Object.assign(estado, r[CLAVE]);
+    if (!estado.config) {
+      estado.config = { comun: COMUN_POR_DEFECTO, clientes: { ...CLIENTES_POR_DEFECTO }, tramites: { ...TRAMITES_POR_DEFECTO } };
+    }
+    delete estado.fijos;
+    if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
+    if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
+    // filas cargadas con la versión anterior (AANI con columnas fijas)
+    for (const f of estado.filas) {
+      if (!f.valores) {
+        f.valores = { Registro: f.registro, 'Monto CIF': f.cif, 'Kg bruto': f.bruto, 'Kg neto': f.neto };
+        f.tramite = f.tramite || 'AANI';
+      }
+    }
   };
 
   function log(msg) {
@@ -423,48 +477,155 @@ Datos Despachante / Nº de Despachante = 0723`;
     return '';
   }
 
-  const COLUMNAS = [
-    ['registro', /registro/],
-    ['cif', /cif|monto/],
-    ['bruto', /bruto/],
-    ['neto', /neto/],
-    ['ingreso', /ingreso|transporte|via|puerto|aereo|maritimo/],
-    ['producto', /producto|denominacion|nombre/],
-  ];
+  // ---------------------------------------------------------------- configuración
+
+  /** "[Sección]\nclave = valor" → {secciones: {'inicio': [[clave, valor]], 'formulario aani': [...]}, nombres: {...}} */
+  function leerIni(texto) {
+    const sec = {};
+    let parte = 'formulario';
+    for (const linea of String(texto || '').split('\n')) {
+      const l = linea.trim();
+      if (!l || l.startsWith('#')) continue;
+      const m = /^\[(.+)\]$/.exec(l);
+      if (m) { parte = norm(m[1]); sec[parte] = sec[parte] || []; continue; }
+      const i = l.indexOf('=');
+      if (i < 0) continue;
+      (sec[parte] = sec[parte] || []).push([l.slice(0, i).trim(), l.slice(i + 1).trim()]);
+    }
+    return sec;
+  }
+
+  /** Busca un nombre en un objeto {nombre: texto}, sin tildes ni mayúsculas. */
+  function buscarNombre(obj, nombre) {
+    const n = norm(nombre);
+    if (!n) return '';
+    const ks = Object.keys(obj || {});
+    return ks.find((k) => norm(k) === n) || ks.find((k) => norm(k).startsWith(n) || n.startsWith(norm(k))) || '';
+  }
+
+  /** Un cliente por su nombre o por el número de documento (RUT) de su [Inicio]. */
+  function buscarCliente(texto) {
+    const k = buscarNombre(estado.config.clientes, texto);
+    if (k) return k;
+    const dig = String(texto || '').replace(/\D/g, '');
+    if (dig.length < 6) return '';
+    return Object.keys(estado.config.clientes).find((c) => (leerIni(estado.config.clientes[c]).inicio || [])
+      .some(([cl, v]) => etiq(cl) === 'nro documento' && v.replace(/\D/g, '') === dig)) || '';
+  }
+
+  const clienteDe = (f) => (f && f.cliente) || estado.cliente;
+  const tramiteDe = (f) => (f && f.tramite) || estado.tramite;
+
+  /** La definición de un trámite ya leída: {nombre, inicio, opciones:{}, columnas:[[nombre, campo]], formulario}. */
+  function defTramite(nombre) {
+    const texto = estado.config.tramites[nombre];
+    if (texto == null) throw new Error(`El trámite "${nombre}" no está configurado`);
+    const s = leerIni(texto);
+    const opciones = {};
+    for (const [k, v] of s.opciones || []) opciones[etiq(k)] = v;
+    return {
+      nombre,
+      inicio: s.inicio || [],
+      opciones,
+      linea: opciones.linea || nombre,
+      producto: opciones.producto || '',
+      sugerencias: (opciones.sugerencias || '').split(',').map((x) => x.trim()).filter(Boolean),
+      columnas: s.columnas || [],
+      formulario: s.formulario || [],
+    };
+  }
+
+  function defCliente(nombre) {
+    const texto = estado.config.clientes[nombre];
+    if (texto == null) throw new Error(`El cliente "${nombre}" no está configurado`);
+    return leerIni(texto);
+  }
+
+  /** Mezcla listas [[clave, valor]]: las de más adelante pisan a las anteriores (misma clave o mismo campo). */
+  function mezclar(...listas) {
+    const res = [];
+    for (const lista of listas) {
+      for (const [k, v, ...resto] of lista || []) {
+        const i = res.findIndex(([c]) => etiq(c) === etiq(k)
+          || (!k.includes(' / ') && etiq(partirClave(c).campo) === etiq(k)));
+        if (i >= 0) res[i] = [res[i][0], v, ...resto]; else res.push([k, v, ...resto]);
+      }
+    }
+    return res;
+  }
+
+  // ---------------------------------------------------------------- tabla de entrada
+
+  const esIngreso = (campo) => norm(campo) === '@ingreso';
+
+  /** ¿El título de la tabla corresponde a la columna `nombre` del trámite? */
+  function tituloEs(titulo, nombre, campo) {
+    const t = norm(titulo); const n = norm(nombre);
+    if (!t) return false;
+    if (t === n || t.includes(n) || (t.length >= 3 && n.includes(t))) return true;
+    if (campo && etiq(partirClave(campo).campo) === etiq(titulo)) return true;
+    return esIngreso(campo) && /ingreso|transporte|via|puerto|aereo|maritimo/.test(t);
+  }
 
   /** Convierte las filas (arrays) en filas de trabajo. La primera puede ser de títulos. */
   function filasDeTabla(aoa) {
     const filas = aoa.map((f) => f.map((c) => (c == null ? '' : c))).filter((f) => f.some((c) => String(c).trim()));
     if (!filas.length) return [];
-    const cab = filas[0].map((c) => norm(c));
-    const tieneTitulos = cab.some((c) => COLUMNAS.some(([, re]) => re.test(c)) && !RE_NUM.test(c));
+    const defs = {};
+    const def = (t) => (defs[t] = defs[t] || defTramite(t));
+    const base = def(estado.tramite);
+    const cab = filas[0];
+    const titulo = (c) => norm(c) && !RE_NUM.test(String(c).trim());
+    const tieneTitulos = cab.some((c) => titulo(c) && (/^(cliente|tramite)$/.test(norm(c))
+      || base.columnas.some(([n, campo]) => tituloEs(c, n, campo))));
     let mapa;
     if (tieneTitulos) {
       mapa = cab.map((c) => {
-        const k = COLUMNAS.find(([, re]) => re.test(c));
-        return k ? k[0] : (c ? 'extra:' + String(filas[0][cab.indexOf(c)]).trim() : null);
+        const n = norm(c);
+        if (!n) return null;
+        if (n === 'cliente' || n === 'rut cliente') return { tipo: 'cliente' };
+        if (n === 'tramite') return { tipo: 'tramite' };
+        if (/producto|denominacion/.test(n)) return null; // lo lee de VUCE
+        if (n === 'operacion' || n === 'observacion') return null;
+        return { tipo: 'col', titulo: String(c).trim() };
       });
       filas.shift();
     } else {
-      mapa = ['registro', 'cif', 'bruto', 'neto', 'ingreso'];
+      mapa = base.columnas.map(([n]) => ({ tipo: 'col', titulo: n }));
     }
     return filas.map((f) => {
-      const r = { registro: '', cif: '', bruto: '', neto: '', ingreso: '', extra: {}, estado: 'pendiente', operacion: '', producto: '', detalle: '' };
-      mapa.forEach((k, i) => {
-        if (!k || f[i] === undefined) return;
+      const r = { cliente: '', tramite: '', valores: {}, ingreso: '', extra: {}, estado: 'pendiente', operacion: '', producto: '', detalle: '' };
+      const crudos = [];
+      mapa.forEach((m, i) => {
+        if (!m || f[i] === undefined) return;
         const v = f[i];
-        if (k.startsWith('extra:')) { if (String(v).trim()) r.extra[k.slice(6)] = String(v).trim(); return; }
-        if (k === 'producto') return; // lo lee de VUCE
-        if (k === 'ingreso') { r.ingreso = tipoIngreso(v); r.ingresoTexto = String(v); return; }
-        if (k === 'registro') { r.registro = String(typeof v === 'number' ? Math.round(v) : v).trim(); return; }
-        r[k] = numero(v);
+        if (m.tipo === 'cliente') { if (String(v).trim()) r.clienteTexto = String(v).trim(); return; }
+        if (m.tipo === 'tramite') { if (String(v).trim()) r.tramiteTexto = String(v).trim(); return; }
+        crudos.push([m.titulo, v]);
       });
       const faltan = [];
-      if (!r.registro) faltan.push('Número de Registro');
-      if (!r.cif) faltan.push('Monto CIF');
-      if (!r.bruto) faltan.push('Kilogramos Bruto');
-      if (!r.neto) faltan.push('Kilogramos Neto');
-      if (!r.ingreso) faltan.push('ingreso (Montevideo/Marítimo o Carrasco/Aéreo)');
+      if (r.tramiteTexto) {
+        r.tramite = buscarNombre(estado.config.tramites, r.tramiteTexto);
+        if (!r.tramite) faltan.push(`el trámite "${r.tramiteTexto}" no está configurado`);
+      }
+      if (r.clienteTexto) {
+        r.cliente = buscarCliente(r.clienteTexto);
+        if (!r.cliente) faltan.push(`el cliente "${r.clienteTexto}" no está configurado`);
+      }
+      const d = r.tramite || !r.tramiteTexto ? def(tramiteDe(r)) : base;
+      for (const [titulo, v] of crudos) {
+        const col = d.columnas.find(([n, campo]) => tituloEs(titulo, n, campo));
+        if (!col) { if (String(v).trim()) r.extra[titulo] = String(v).trim(); continue; }
+        const [nombre, campo] = col;
+        if (esIngreso(campo)) { r.ingreso = tipoIngreso(v); r.valores[nombre] = String(v).trim(); continue; }
+        const txt = typeof v === 'number' ? numero(v) : String(v).trim();
+        r.valores[nombre] = RE_NUM.test(txt) && /[.,]/.test(txt) ? numero(txt) : txt;
+      }
+      for (const [nombre, campo] of d.columnas) {
+        if (esIngreso(campo) ? !r.ingreso : !String(r.valores[nombre] || '').trim()) {
+          faltan.push(esIngreso(campo) ? `${nombre} (Montevideo/Marítimo o Carrasco/Aéreo)` : nombre);
+        }
+      }
       if (faltan.length) { r.estado = 'error'; r.detalle = 'Falta en la tabla: ' + faltan.join(', '); }
       return r;
     });
@@ -491,20 +652,16 @@ Datos Despachante / Nº de Despachante = 0723`;
     log(`Cargadas ${filas.length} fila(s)${malas ? `, ${malas} con datos incompletos (se saltean)` : ''}.`);
   }
 
-  /** Lee el cuadro de valores fijos: {inicio: [[clave, valor]], formulario: [[clave, valor]]}. */
-  function leerFijos() {
-    const res = { inicio: [], formulario: [] };
-    let parte = 'formulario';
-    for (const linea of String(estado.fijos || '').split('\n')) {
-      const l = linea.trim();
-      if (!l || l.startsWith('#')) continue;
-      const m = /^\[(.+)\]$/.exec(l);
-      if (m) { parte = norm(m[1]).startsWith('inicio') ? 'inicio' : 'formulario'; continue; }
-      const i = l.indexOf('=');
-      if (i < 0) continue;
-      res[parte].push([l.slice(0, i).trim(), l.slice(i + 1).trim()]);
-    }
-    return res;
+  /** Valores de la pantalla "Inicio Operación" para una fila: trámite < cliente < columnas extra. */
+  function valoresInicio(f) {
+    const d = defTramite(tramiteDe(f));
+    const c = defCliente(clienteDe(f));
+    const extra = Object.entries(f.extra || {});
+    const lista = mezclar(d.inicio, c.inicio, extra.filter(([k]) => [...(c.inicio || []), ...d.inicio].some(([x]) => etiq(x) === etiq(k))));
+    // primero el documento, después lo demás en el orden de la pantalla
+    const orden = ['tipo de documento', 'nro documento', 'codigo de regimen', 'entidad', 'tramite'];
+    const pos = (k) => { const i = orden.indexOf(etiq(k)); return i < 0 ? 99 : i; };
+    return lista.sort((a, b) => pos(a[0]) - pos(b[0]));
   }
 
   // ---------------------------------------------------------------- flujo
@@ -518,7 +675,13 @@ Datos Despachante / Nº de Despachante = 0723`;
   const enInicioOperacion = () => !!control('Tipo de documento') && /inicio operaci/i.test(norm(textoPagina()));
   const botonIniciar = () => buscarTexto('Iniciar tramite')[0] || buscarTexto('Iniciar trámite')[0];
   const RE_OPERACION = /operaci[oó]n\s*(?:n[°ºo.]*\s*)?(\d{6,})/i;
-  const enFormulario = () => !!control('Número de Registro');
+  /** ¿Está abierto el formulario del trámite? (el campo de su primera columna) */
+  function enFormulario() {
+    let d = null;
+    try { d = defTramite(tramiteDe(estado.filas[estado.actual])); } catch (e) { return false; }
+    const col = d.columnas.find(([, campo]) => !esIngreso(campo));
+    return col ? !!control(col[1]) : (!!buscarTexto('Enviar')[0] && /n.? de operaci/i.test(norm(textoPagina())));
+  }
 
   function numeroOperacion() {
     const t = textoJunto('N° de Operación');
@@ -545,37 +708,31 @@ Datos Despachante / Nº de Despachante = 0723`;
       if (e.message === 'DETENIDO') throw e;
       await irAlInicio();
     }
-    log(`Fila ${estado.actual + 1} (registro ${f.registro}): INICIAR TRAMITE`);
+    log(`Fila ${estado.actual + 1} (${tramiteDe(f)} · ${clienteDe(f)} · ${Object.values(f.valores || {})[0] || ''}): INICIAR TRAMITE`);
     clic(b);
     await esperar(enInicioOperacion, 30000, 'la pantalla "Inicio Operación"');
   }
 
   async function pasoOperacion(f) {
-    const fijos = leerFijos().inicio;
-    const extra = Object.entries(f.extra || {});
-    const valor = (k) => {
-      const e = extra.find(([c]) => etiq(c) === etiq(k));
-      if (e) return e[1];
-      const x = fijos.find(([c]) => etiq(c) === etiq(k));
-      return x ? x[1] : '';
-    };
+    const lista = valoresInicio(f);
+    const valor = (k) => (lista.find(([c]) => etiq(c) === etiq(k)) || [])[1] || '';
     const tipoDoc = valor('Tipo de documento') || 'RUT';
     const nroDoc = valor('Nro Documento');
-    if (!nroDoc) throw new Error('Falta "Nro Documento" en los valores fijos [Inicio]');
+    if (!nroDoc) throw new Error(`Falta "Nro Documento" en el [Inicio] del cliente ${clienteDe(f)}`);
     await completar('Tipo de documento', tipoDoc);
     await sleep(800);
     await completar('Nro Documento', nroDoc);
     const nombre = await esperar(() => textoJunto('Nombre'), 20000, `el nombre del RUT ${nroDoc}`);
     log(`Beneficiario: ${nombre}`);
-    for (const [k, v] of fijos) {
+    for (const [k, v] of lista) {
       if (['tipo de documento', 'nro documento'].includes(etiq(k))) continue;
-      await completar(k, valor(k), 25000);
+      await completar(k, v, 25000);
       await sleep(800);
     }
     // repaso: que no se haya borrado nada al recargarse las listas
-    for (const [k] of fijos) {
+    for (const [k, v] of lista) {
       const c = control(k);
-      if (c && !yaTiene(c, valor(k))) { poner(c, valor(k)); await sleep(1000); }
+      if (c && !yaTiene(c, v)) { poner(c, v); await sleep(1000); }
     }
   }
 
@@ -601,9 +758,9 @@ Datos Despachante / Nº de Despachante = 0723`;
     await irAlPaso('operacion_creada');
   }
 
-  /** El "…" de la línea AANI en "Trámites pendientes". */
-  function menuAANI() {
-    const tramite = etiq((leerFijos().inicio.find(([k]) => etiq(k) === 'tramite') || [])[1] || 'AANI').split(/\s|-/)[0];
+  /** El "…" de la línea del trámite (AANI, …) en "Trámites pendientes". */
+  function menuTramite(linea) {
+    const tramite = norm(linea);
     const cands = [];
     for (const doc of documentos()) {
       for (const el of doc.querySelectorAll('span, div, td, b, strong, p, a, label')) {
@@ -626,34 +783,50 @@ Datos Despachante / Nº de Despachante = 0723`;
   async function pasoEjecutar(f) {
     if (enFormulario()) return;
     if (!f.operacion) { const op = numeroOperacion(); if (op) f.operacion = op; }
-    const m = await esperar(menuAANI, 30000, 'el "…" de la línea AANI');
+    const d = defTramite(tramiteDe(f));
+    const m = await esperar(() => menuTramite(d.linea), 30000, `el "…" de la línea ${d.linea}`);
     clic(m);
     const ej = await esperar(() => buscarTexto('Ejecutar')[0], 10000, 'la opción "Ejecutar"');
     const link = ej.closest('a');
     if (link) link.removeAttribute('target'); // que abra en esta misma pestaña
     await irAlPaso('formulario');
-    log(`Fila ${estado.actual + 1}: Ejecutar AANI`);
+    log(`Fila ${estado.actual + 1}: Ejecutar ${d.linea}`);
     clic(link || ej);
-    await esperar(enFormulario, 60000, 'el formulario "Solicitud de Importación de Alimentos para Animales"');
+    await esperar(enFormulario, 60000, `el formulario de ${d.nombre}`);
   }
 
+  /**
+   * Valores del formulario para una fila, en orden: columnas de la tabla primero, después
+   * trámite < común < cliente < cliente del trámite < columnas extra. Cada uno: [clave, valor, opcional].
+   * "opcional" = viene de la parte general del cliente o de lo común: si el trámite no tiene el campo, no es error.
+   */
   function valoresFormulario(f) {
-    const ing = INGRESOS[f.ingreso];
-    const lista = [
-      ['Número de Registro', f.registro],
-      ['Monto CIFF (U$S)', f.cif],
-      ['Kilogramos Bruto', f.bruto],
-      ['Kilogramos Neto', f.neto],
-    ];
-    const fijos = leerFijos().formulario.filter(([k]) => !/punto de ingreso|identificacion del transporte/.test(etiq(k)));
-    lista.push(...fijos);
-    lista.push(['Punto de ingreso al País', ing.punto], ['Identificación del Transporte', ing.transporte]);
-    // columnas extra de la tabla pisan lo anterior
-    for (const [k, v] of Object.entries(f.extra || {})) {
-      const i = lista.findIndex(([c]) => etiq(c) === etiq(k) || etiq(partirClave(c).campo) === etiq(k));
-      if (i >= 0) lista[i] = [lista[i][0], v]; else lista.push([k, v]);
+    const d = defTramite(tramiteDe(f));
+    const c = defCliente(clienteDe(f));
+    const comun = leerIni(estado.config.comun).formulario || [];
+    const propio = c['formulario ' + norm(d.nombre)] || [];
+    const columnas = [];
+    for (const [nombre, campo] of d.columnas) {
+      if (esIngreso(campo)) continue;
+      columnas.push([campo, f.valores[nombre]]);
     }
-    return lista;
+    const ing = INGRESOS[f.ingreso];
+    const tieneIngreso = d.columnas.some(([, campo]) => esIngreso(campo));
+    const resto = mezclar(
+      d.formulario.map(([k, v]) => [k, v]),
+      comun.map(([k, v]) => [k, v, true]),
+      (c.formulario || []).map(([k, v]) => [k, v, true]),
+      propio,
+    );
+    const opcional = new Set(resto.filter((x) => x[2]).map((x) => etiq(x[0])));
+    for (const [k] of [...d.formulario, ...propio]) opcional.delete(etiq(k));
+    let lista = columnas.concat(resto.map(([k, v]) => [k, v]));
+    if (tieneIngreso && ing) {
+      lista = lista.filter(([k]) => !/punto de ingreso|identificacion del transporte/.test(etiq(k)));
+      lista.push(['Punto de ingreso al País', ing.punto], ['Identificación del Transporte', ing.transporte]);
+    }
+    lista = mezclar(lista, Object.entries(f.extra || {}));
+    return lista.map(([k, v]) => [k, v, opcional.has(etiq(k))]);
   }
 
   /** "Monto CIFF (U$S)" puede llamarse distinto: probar variantes. */
@@ -704,13 +877,18 @@ Datos Despachante / Nº de Despachante = 0723`;
     }
   }
 
-  /** El NCM es un campo con sugerencias: hay que elegir la sugerencia, si no VUCE dice "Debe completar el campo NCM". */
-  async function asegurarNCM(valor) {
+  /**
+   * Campo con lista de sugerencias (como el NCM): hay que elegir de la lista, si no VUCE dice "Debe completar el campo".
+   * Para el NCM se comprueba que apareció la Glosa; para otros, que la lista se cerró con el valor puesto.
+   */
+  async function asegurarSugerencia(clave, valor) {
     if (!valor) return true;
-    if (glosaNCM()) return true;
-    const input = control('Identificación de la Partida / NCM') || control('NCM');
+    const esNCM = etiq(partirClave(clave).campo) === 'ncm';
+    const input = control(clave) || control(partirClave(clave).campo);
     if (!input) return false;
-    for (let intento = 0; intento < 3 && !glosaNCM(); intento++) {
+    const listo = esNCM ? glosaNCM : () => !sugerencia(input, valor) && yaTiene(input, valor);
+    if (esNCM && glosaNCM()) return true;
+    for (let intento = 0; intento < 3 && (intento === 0 || !listo()); intento++) {
       if (detener) throw new Error('DETENIDO');
       const win = input.ownerDocument.defaultView;
       const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
@@ -724,7 +902,7 @@ Datos Despachante / Nº de Despachante = 0723`;
       const ult = String(valor).slice(-1);
       tecla(input, ult, ult.charCodeAt(0));
       let sug = null;
-      try { sug = await esperar(() => sugerencia(input, valor), 6000, 'la sugerencia del NCM'); } catch (e) {
+      try { sug = await esperar(() => sugerencia(input, valor), 6000, `la sugerencia de "${clave}"`); } catch (e) {
         if (e.message === 'DETENIDO') throw e;
       }
       if (sug) {
@@ -743,47 +921,52 @@ Datos Despachante / Nº de Despachante = 0723`;
         await sleep(400);
         tecla(input, 'Enter', 13);
       }
-      try { await esperar(glosaNCM, 6000, 'la glosa del NCM'); } catch (e) {
+      try { await esperar(listo, 6000, `el valor elegido en "${clave}"`); } catch (e) {
         if (e.message === 'DETENIDO') throw e;
         disparar(input, 'change', 'blur', 'focusout');
         await sleep(1500);
       }
     }
-    const g = glosaNCM();
-    if (g) log(`NCM ${valor}: ${g}`);
-    return !!g;
+    if (esNCM && glosaNCM()) log(`NCM ${valor}: ${glosaNCM()}`);
+    return !!listo();
   }
 
   async function pasoFormulario(f) {
-    await esperar(enFormulario, 60000, 'el formulario AANI');
+    const d = defTramite(tramiteDe(f));
+    await esperar(enFormulario, 60000, `el formulario de ${d.nombre}`);
     if (!f.operacion) f.operacion = numeroOperacion();
     await sleep(1000);
-    // 1) el registro primero: VUCE busca el producto
-    const reg = await esperar(() => control('Número de Registro'), 20000, 'el campo "Número de Registro"');
-    if (!yaTiene(reg, f.registro)) poner(reg, f.registro);
+    const lista = valoresFormulario(f);
+    // 1) la primera columna sola (p. ej. el registro: VUCE busca el producto con él)
+    const primera = lista[0];
+    if (primera) {
+      const c1 = await esperar(() => controlFlexible(primera[0]), 20000, `el campo "${primera[0]}"`);
+      if (!yaTiene(c1.c, primera[1])) poner(c1.c, primera[1]);
+    }
     let producto = '';
-    try {
-      producto = await esperar(() => {
-        const t = textoJunto('Denominación comercial del alimento');
-        return t && !/^\(|^recuerde/i.test(t) ? t : null;
-      }, 25000, 'la denominación comercial');
-    } catch (e) {
-      if (e.message === 'DETENIDO') throw e;
+    if (d.producto) {
+      try {
+        producto = await esperar(() => {
+          const t = textoJunto(d.producto) || textoJunto(partirClave(d.producto).campo);
+          return t && !/^\(|^recuerde/i.test(t) ? t : null;
+        }, 25000, `"${d.producto}"`);
+      } catch (e) {
+        if (e.message === 'DETENIDO') throw e;
+      }
+      log(`Fila ${estado.actual + 1}: ${primera ? primera[1] : ''} → ${producto || '(VUCE no mostró ' + partirClave(d.producto).campo + ')'}`);
     }
     f.producto = producto;
-    log(`Fila ${estado.actual + 1}: registro ${f.registro} → ${producto || '(VUCE no mostró la denominación)'}`);
     await guardar();
 
-    const lista = valoresFormulario(f);
     const noEncontrados = [];
     for (let vuelta = 0; vuelta < 3; vuelta++) {
       noEncontrados.length = 0;
       let cambios = 0;
-      for (const [k, v] of lista) {
+      for (const [k, v, opcional] of lista) {
         if (detener) throw new Error('DETENIDO');
         if (v === '' || v == null) continue;
         const r = controlFlexible(k);
-        if (!r) { noEncontrados.push(k); continue; }
+        if (!r) { if (!opcional) noEncontrados.push(k); continue; }
         if (r.c.tagName === 'SELECT' && !opcion(r.c, v)) {
           // puede que la lista se esté cargando
           try { await esperar(() => opcion(r.c, v), 8000, k); } catch (e) {
@@ -800,9 +983,13 @@ Datos Despachante / Nº de Despachante = 0723`;
       if (!cambios) break;
       await sleep(1500);
     }
-    const ncm = (lista.find(([k]) => etiq(partirClave(k).campo) === 'ncm') || [])[1];
-    if (ncm && !(await asegurarNCM(ncm))) noEncontrados.push('NCM (elegí el código de la lista que aparece debajo del campo)');
-    return { producto, noEncontrados };
+    for (const s of d.sugerencias) {
+      const item = lista.find(([k]) => etiq(k) === etiq(s) || etiq(partirClave(k).campo) === etiq(partirClave(s).campo));
+      if (item && item[1] && controlFlexible(item[0]) && !(await asegurarSugerencia(item[0], item[1]))) {
+        noEncontrados.push(`${partirClave(item[0]).campo} (elegí el valor de la lista que aparece debajo del campo)`);
+      }
+    }
+    return { producto, conProducto: !!d.producto, noEncontrados };
   }
 
   function preguntar(texto) {
@@ -858,10 +1045,10 @@ Datos Despachante / Nº de Despachante = 0723`;
       const r = await pasoFormulario(f);
       await irAlPaso('pausa');
       const avisos = [];
-      if (!r.producto) avisos.push('VUCE no mostró la denominación comercial: revisá el número de registro.');
+      if (r.conProducto && !r.producto) avisos.push('VUCE no mostró el producto: revisá el primer dato de la fila.');
       if (r.noEncontrados.length) avisos.push('No encontré: ' + r.noEncontrados.join(', ') + '.');
       if (avisos.length || estado.pausarAntes) {
-        const resp = await preguntar(`Operación ${f.operacion || '?'} · ${r.producto || f.registro}: `
+        const resp = await preguntar(`Operación ${f.operacion || '?'} · ${tramiteDe(f)} · ${clienteDe(f)} · ${r.producto || Object.values(f.valores)[0] || ''}: `
           + (avisos.length ? avisos.join(' ') + ' Completalo a mano si hace falta y ' : 'revisá el formulario y ')
           + 'apretá Continuar para ENVIAR.');
         if (resp === 'detener') throw new Error('DETENIDO');
@@ -978,25 +1165,35 @@ Datos Despachante / Nº de Despachante = 0723`;
 
   // ---------------------------------------------------------------- resultados
 
+  /** Nombres de las columnas de datos de todas las filas, en orden. */
+  function columnasDatos() {
+    const res = [];
+    for (const f of estado.filas) for (const k of Object.keys(f.valores || {})) if (!res.includes(k)) res.push(k);
+    return res;
+  }
+
   function filasResultado() {
-    const cab = ['Operación', 'Denominación comercial', 'Número de Registro', 'Monto CIF', 'Kg bruto', 'Kg neto', 'Ingreso', 'Observación'];
+    const cols = columnasDatos();
+    const cab = ['Operación', 'Producto', 'Cliente', 'Trámite', ...cols, 'Observación'];
     return [cab].concat(estado.filas.map((f) => [
-      f.operacion || '', f.producto || '', f.registro, f.cif, f.bruto, f.neto,
-      f.ingreso ? INGRESOS[f.ingreso].nombre : (f.ingresoTexto || ''),
+      f.operacion || '', f.producto || '', clienteDe(f), tramiteDe(f),
+      ...cols.map((k) => (f.valores[k] == null ? '' : f.valores[k])),
       f.estado === 'ok' ? '' : f.estado === 'pendiente' ? 'Pendiente' : f.detalle,
     ]));
   }
 
   function descargarPlanilla() {
     if (!estado.filas.length) return;
-    const aoa = filasResultado().map((r, i) => (i ? r.map((c, j) => (j >= 3 && j <= 5 && c !== '' && !isNaN(+c) ? +c : c)) : r));
+    const n = columnasDatos().length;
+    const aoa = filasResultado().map((r, i) => (i ? r.map((c, j) => (j >= 4 && j < 4 + n && c !== '' && /^-?\d+(\.\d+)?$/.test(String(c)) && String(c).length < 12 ? +c : c)) : r));
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{ wch: 12 }, { wch: 34 }, { wch: 12 }, { wch: 11 }, { wch: 9 }, { wch: 9 }, { wch: 28 }, { wch: 60 }];
+    ws['!cols'] = [{ wch: 12 }, { wch: 34 }, { wch: 18 }, { wch: 8 }, ...Array(n).fill({ wch: 12 }), { wch: 60 }];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'AANI');
+    XLSX.utils.book_append_sheet(wb, ws, 'VUCE');
     const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    const nombre = `vuce_aani_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`;
+    const p = (x) => String(x).padStart(2, '0');
+    const t = [...new Set(estado.filas.map(tramiteDe))].join('_').replace(/[^\w-]+/g, '');
+    const nombre = `vuce_${t || 'tramites'}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`;
     const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     bajar(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nombre);
   }
@@ -1060,20 +1257,76 @@ Datos Despachante / Nº de Despachante = 0723`;
     .log { font-family: Consolas, monospace; font-size: 11px; background: #f6f8fa; padding: 6px; height: 100px;
       overflow: auto; white-space: pre-wrap; border-radius: 4px; }
     .nota { font-size: 11px; color: #666; margin: 4px 0; }
+    .conf { border: 1px solid #d6dee8; border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: #fafcff; }
+    select { font-size: 13px; padding: 2px 4px; }
     label.chk { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
     input[type=file] { display: none; }
   `;
 
   function crearPanel() {
     panelHost = document.createElement('div');
-    panelHost.id = 'elgonza-vuce-aani';
+    panelHost.id = 'elgonza-vuce';
     raiz = panelHost.attachShadow({ mode: 'open' });
-    raiz.innerHTML = `<style>${CSS}</style><button class="fab" id="fab">AANI · VUCE</button><div id="pan"></div>`;
+    raiz.innerHTML = `<style>${CSS}</style><button class="fab" id="fab">VUCE · trámites</button><div id="pan"></div>`;
     document.documentElement.appendChild(panelHost);
     raiz.getElementById('fab').addEventListener('click', () => { abierto = !abierto; render(); });
   }
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /** Lo que se está editando en "Configurar": 'comun', 'c:Nombre' o 't:Nombre'. */
+  let editando = 'comun';
+
+  function textoEditado() {
+    const c = estado.config;
+    if (editando.startsWith('c:')) return c.clientes[editando.slice(2)];
+    if (editando.startsWith('t:')) return c.tramites[editando.slice(2)];
+    return c.comun;
+  }
+
+  function guardarEditado(texto) {
+    const c = estado.config;
+    if (editando.startsWith('t:')) {
+      const s = leerIni(texto);
+      if (!(s.columnas || []).length) { alert('El trámite necesita una sección [Columnas] con al menos una columna.'); return false; }
+      if (!(s.inicio || []).some(([k]) => etiq(k) === 'tramite')) { alert('Falta "Trámite = …" en [Inicio] (la opción de la lista Trámite).'); return false; }
+      c.tramites[editando.slice(2)] = texto;
+    } else if (editando.startsWith('c:')) {
+      if (!(leerIni(texto).inicio || []).some(([k]) => etiq(k) === 'nro documento')) { alert('Falta "Nro Documento = …" en [Inicio].'); return false; }
+      c.clientes[editando.slice(2)] = texto;
+    } else {
+      c.comun = texto;
+    }
+    return true;
+  }
+
+  function plantillaCliente() {
+    const tr = Object.keys(estado.config.tramites);
+    return `[Inicio]\nTipo de documento = RUT\nNro Documento = \n\n[Formulario]\nDatos del Beneficiario / Teléfono = \nDatos del Beneficiario / Email = \n`
+      + tr.map((t) => `\n[Formulario ${t}]\n`).join('');
+  }
+
+  function exportarConfig() {
+    const txt = JSON.stringify({ elgonza_vuce: 1, ...estado.config }, null, 2);
+    const d = new Date(); const p = (n) => String(n).padStart(2, '0');
+    bajar(new Blob([txt], { type: 'application/json' }), `vuce_configuracion_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`);
+  }
+
+  async function importarConfig(file) {
+    const j = JSON.parse(await file.text());
+    if (!j || typeof j.clientes !== 'object' || typeof j.tramites !== 'object') throw new Error('no es una configuración de esta extensión');
+    const reemplazar = confirm('Aceptar: reemplazar toda la configuración por la del archivo.\nCancelar: sumar los clientes y trámites del archivo a los que ya hay.');
+    if (reemplazar) estado.config = { comun: j.comun || '', clientes: j.clientes, tramites: j.tramites };
+    else {
+      Object.assign(estado.config.clientes, j.clientes);
+      Object.assign(estado.config.tramites, j.tramites);
+      if (j.comun && !estado.config.comun.trim()) estado.config.comun = j.comun;
+    }
+    if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
+    if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
+    editando = 'comun';
+    log(`Configuración importada: ${Object.keys(j.clientes).length} cliente(s), ${Object.keys(j.tramites).length} trámite(s).`);
+  }
 
   function render() {
     if (!raiz) return;
@@ -1083,34 +1336,55 @@ Datos Despachante / Nº de Despachante = 0723`;
     // no pisar lo que el usuario está escribiendo
     const act = raiz.activeElement;
     if (act && act.tagName === 'TEXTAREA' && !estado.corriendo) return;
+    const cfg = estado.config;
     const ok = estado.filas.filter((f) => f.estado === 'ok').length;
     const pend = estado.filas.filter((f) => f.estado === 'pendiente').length;
+    const dis = estado.corriendo ? 'disabled' : '';
+    let cols = [];
+    try { cols = defTramite(estado.tramite).columnas.map(([n]) => n); } catch (e) { /* nada */ }
     const filas = estado.filas.map((f, i) => `
       <tr class="${i === estado.actual ? 'act' : ''}">
         <td>${i + 1}</td>
-        <td>${esc(f.registro)}</td>
-        <td>${esc(f.cif)} · ${esc(f.bruto)}/${esc(f.neto)} kg · ${f.ingreso === 'aereo' ? 'Aéreo' : f.ingreso === 'maritimo' ? 'Marítimo' : '?'}</td>
+        <td>${esc(tramiteDe(f))}<div class="det">${esc(clienteDe(f))}</div></td>
+        <td>${Object.entries(f.valores || {}).map(([k, v]) => `<span title="${esc(k)}">${esc(v)}</span>`).join(' · ')}</td>
         <td class="${f.estado}">${f.estado === 'ok' ? esc(f.operacion) : f.estado === 'pendiente'
           ? (i === estado.actual ? (estado.pausa ? 'Esperando' : 'Trabajando…') : '—') : f.estado === 'revisar' ? 'Revisar' : 'Error'}
           ${f.producto ? `<div class="det">${esc(f.producto)}</div>` : ''}${f.detalle ? `<div class="det">${esc(f.detalle)}</div>` : ''}</td>
       </tr>`).join('');
+    const opts = (obj, sel) => Object.keys(obj).map((k) => `<option ${k === sel ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    const optsEditar = `<option value="comun" ${editando === 'comun' ? 'selected' : ''}>Común (despachante)</option>`
+      + Object.keys(cfg.clientes).map((k) => `<option value="c:${esc(k)}" ${editando === 'c:' + k ? 'selected' : ''}>Cliente: ${esc(k)}</option>`).join('')
+      + Object.keys(cfg.tramites).map((k) => `<option value="t:${esc(k)}" ${editando === 't:' + k ? 'selected' : ''}>Trámite: ${esc(k)}</option>`).join('');
     pan.innerHTML = `
       <div class="panel">
-        <div class="cab"><span>AANI · VUCE</span><button id="cerrarPanel" title="Ocultar">×</button></div>
+        <div class="cab"><span>VUCE · trámites</span><button id="cerrarPanel" title="Ocultar">×</button></div>
         <div class="cuerpo">
-          <div class="nota">Pegá las filas desde Excel (Registro, Monto CIF, Kg bruto, Kg neto, Ingreso: <b>Montevideo</b> o <b>Carrasco</b>) o elegí un archivo.</div>
-          <textarea id="tPegar" rows="4" placeholder="Registro&#9;CIF&#9;Bruto&#9;Neto&#9;Ingreso&#10;185359&#9;900&#9;15&#9;10&#9;Carrasco" ${estado.corriendo ? 'disabled' : ''}></textarea>
           <div class="fila">
-            <button class="b" id="bPegar" ${estado.corriendo ? 'disabled' : ''}>Cargar lo pegado</button>
-            <button class="b" id="bArchivo" ${estado.corriendo ? 'disabled' : ''}>Elegir planilla…</button>
-            <input type="file" id="iArchivo" accept=".xlsx,.xls,.xlsm,.csv,.ods">
-            <button class="b" id="bFijos">${verFijos ? 'Ocultar' : 'Ver'} valores fijos</button>
+            <label>Trámite <select id="sTramite" ${dis}>${opts(cfg.tramites, estado.tramite)}</select></label>
+            <label>Cliente <select id="sCliente" ${dis}>${opts(cfg.clientes, estado.cliente)}</select></label>
+            <button class="b" id="bConfig">${verFijos ? 'Cerrar configuración' : 'Configurar'}</button>
           </div>
-          ${verFijos ? `<div class="nota">Un campo por línea: <b>Sección / Campo = valor</b>. [Inicio] es la pantalla "Inicio Operación".</div>
-            <textarea id="tFijos" rows="14" ${estado.corriendo ? 'disabled' : ''}>${esc(estado.fijos)}</textarea>
-            <div class="fila"><button class="b" id="bGuardarFijos">Guardar valores fijos</button>
-            <button class="b" id="bFijosDef">Volver a los de fábrica</button></div>` : ''}
-          ${estado.filas.length ? `<table><tr><th>#</th><th>Registro</th><th>Datos</th><th>Operación</th></tr>${filas}</table>
+          ${verFijos ? `<div class="conf">
+            <div class="fila"><select id="sEditar">${optsEditar}</select>
+              <button class="b" id="bNuevoCliente" ${dis}>+ Cliente</button>
+              <button class="b" id="bNuevoTramite" ${dis}>+ Trámite</button>
+              <button class="b" id="bBorrar" ${dis || (editando === 'comun' ? 'disabled' : '')}>Borrar</button></div>
+            <div class="nota">Un campo por línea: <b>Sección / Campo = valor</b>. Las líneas que empiezan con # son notas.</div>
+            <textarea id="tFijos" rows="16" ${dis}>${esc(textoEditado())}</textarea>
+            <div class="fila"><button class="b p" id="bGuardarFijos" ${dis}>Guardar</button>
+              <button class="b" id="bExportar">Exportar configuración</button>
+              <button class="b" id="bImportar" ${dis}>Importar…</button>
+              <input type="file" id="iConfig" accept=".json"></div>
+          </div>` : ''}
+          <div class="nota">Pegá las filas desde Excel con las columnas <b>${esc(cols.join(', '))}</b>
+            (opcional: <b>Cliente</b> y <b>Trámite</b> por fila) o elegí un archivo.</div>
+          <textarea id="tPegar" rows="4" placeholder="${esc(cols.join('\t'))}" ${dis}></textarea>
+          <div class="fila">
+            <button class="b" id="bPegar" ${dis}>Cargar lo pegado</button>
+            <button class="b" id="bArchivo" ${dis}>Elegir planilla…</button>
+            <input type="file" id="iArchivo" accept=".xlsx,.xls,.xlsm,.csv,.ods">
+          </div>
+          ${estado.filas.length ? `<table><tr><th>#</th><th>Trámite</th><th>Datos</th><th>Operación</th></tr>${filas}</table>
             <div class="nota">${ok} enviada(s) · ${pend} pendiente(s) · ${estado.filas.length} en total</div>` : ''}
           ${estado.pausa ? `<div class="pausa">${esc(estado.pausa)}
             <div class="fila"><button class="b p" id="bSeguir">Continuar (ENVIAR)</button>
@@ -1126,7 +1400,7 @@ Datos Despachante / Nº de Despachante = 0723`;
           <div class="nota">Cada fila crea una operación en VUCE. Dejá esta pestaña abierta mientras trabaja.</div>
           <div class="log" id="log">${esc(estado.log.slice(-60).join('\n'))}</div>
           <div class="fila">
-            <button class="b" id="bLimpiar" ${estado.corriendo ? 'disabled' : ''}>Vaciar lista</button>
+            <button class="b" id="bLimpiar" ${dis}>Vaciar lista</button>
             <button class="b" id="bDiag">Diagnóstico</button>
           </div>
         </div>
@@ -1134,25 +1408,65 @@ Datos Despachante / Nº de Despachante = 0723`;
     const $ = (id) => raiz.getElementById(id);
     const lg = $('log'); lg.scrollTop = lg.scrollHeight;
     $('cerrarPanel').onclick = () => { abierto = false; render(); };
-    $('bPegar').onclick = () => { const t = $('tPegar').value; $('tPegar').blur(); cargarFilas(leerPegado(t)); };
+    $('sTramite').onchange = (e) => { estado.tramite = e.target.value; guardar(); render(); };
+    $('sCliente').onchange = (e) => { estado.cliente = e.target.value; guardar(); render(); };
+    $('bConfig').onclick = () => { verFijos = !verFijos; render(); };
+    if ($('sEditar')) {
+      $('sEditar').onchange = (e) => { editando = e.target.value; render(); };
+      $('bGuardarFijos').onclick = () => {
+        const t = $('tFijos').value;
+        if (!guardarEditado(t)) return;
+        $('tFijos').blur();
+        log(`Guardado: ${editando === 'comun' ? 'datos comunes' : editando.replace(/^c:/, 'cliente ').replace(/^t:/, 'trámite ')}.`);
+      };
+      $('bNuevoCliente').onclick = () => {
+        const n = (prompt('Nombre del cliente nuevo (por ejemplo la razón social):') || '').trim();
+        if (!n) return;
+        if (buscarNombre(cfg.clientes, n) && norm(buscarNombre(cfg.clientes, n)) === norm(n)) { alert('Ya hay un cliente con ese nombre.'); return; }
+        cfg.clientes[n] = plantillaCliente(); editando = 'c:' + n; estado.cliente = n; $('tFijos').blur(); log(`Cliente nuevo: ${n}. Completá sus datos y Guardar.`);
+      };
+      $('bNuevoTramite').onclick = () => {
+        const n = (prompt('Código del trámite nuevo (como aparece en la línea de "Trámites pendientes", por ejemplo PFAA):') || '').trim();
+        if (!n) return;
+        if (cfg.tramites[n] != null) { alert('Ya hay un trámite con ese nombre.'); return; }
+        cfg.tramites[n] = `[Inicio]\nCódigo de régimen = \nEntidad = \nTrámite = ${n}\n\n[Opciones]\nLínea = ${n}\nProducto = \nSugerencias = \n\n[Columnas]\n\n[Formulario]\n`;
+        editando = 't:' + n; estado.tramite = n; $('tFijos').blur(); log(`Trámite nuevo: ${n}. Completá su definición y Guardar.`);
+      };
+      $('bBorrar').onclick = () => {
+        const tipo = editando.startsWith('c:') ? 'clientes' : 'tramites';
+        const n = editando.slice(2);
+        if (Object.keys(cfg[tipo]).length < 2) { alert('Tiene que quedar al menos uno.'); return; }
+        if (!confirm(`¿Borrar ${tipo === 'clientes' ? 'el cliente' : 'el trámite'} "${n}"?`)) return;
+        delete cfg[tipo][n];
+        if (estado.cliente === n) estado.cliente = Object.keys(cfg.clientes)[0];
+        if (estado.tramite === n) estado.tramite = Object.keys(cfg.tramites)[0];
+        editando = 'comun'; $('tFijos').blur(); log(`Borrado: ${n}.`);
+      };
+      $('bExportar').onclick = exportarConfig;
+      $('bImportar').onclick = () => $('iConfig').click();
+      $('iConfig').onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try { await importarConfig(file); } catch (err) { alert('No pude importar: ' + err.message); }
+      };
+    }
+    $('bPegar').onclick = () => {
+      const t = $('tPegar').value; $('tPegar').blur();
+      try { cargarFilas(leerPegado(t)); } catch (err) { alert(err.message); }
+    };
     $('bArchivo').onclick = () => $('iArchivo').click();
     $('iArchivo').onchange = async (e) => {
       const file = e.target.files[0];
       if (!file) return;
       try { cargarFilas(await leerArchivo(file)); } catch (err) { alert('No pude leer la planilla: ' + err.message); }
     };
-    $('bFijos').onclick = () => { verFijos = !verFijos; render(); };
-    if ($('bGuardarFijos')) {
-      $('bGuardarFijos').onclick = () => { estado.fijos = $('tFijos').value; $('tFijos').blur(); log('Valores fijos guardados.'); };
-      $('bFijosDef').onclick = () => {
-        if (!confirm('¿Volver a los valores fijos de fábrica?')) return;
-        estado.fijos = FIJOS_POR_DEFECTO; $('tFijos').blur(); log('Valores fijos de fábrica.');
-      };
-    }
     $('cPausa').onchange = (e) => { estado.pausarAntes = e.target.checked; guardar(); };
     $('bIniciar').onclick = () => {
-      const n = estado.filas.filter((f) => f.estado === 'pendiente').length;
-      if (!confirm(`Se van a crear y enviar ${n} solicitud(es) AANI en VUCE. ¿Seguimos?`)) return;
+      const pendientes = estado.filas.filter((f) => f.estado === 'pendiente');
+      const resumen = [...new Set(pendientes.map((f) => `${tramiteDe(f)} de ${clienteDe(f)}`))].join(', ');
+      if (!confirm(`Se van a crear y enviar ${pendientes.length} solicitud(es) en VUCE (${resumen}). ¿Seguimos?`)) return;
+      // las filas sin cliente/trámite propio quedan con los elegidos ahora
+      for (const f of pendientes) { f.cliente = clienteDe(f); f.tramite = tramiteDe(f); }
       estado.corriendo = true;
       estado.actual = -1;
       if (botonIniciar()) estado.urlInicio = location.href;
@@ -1179,7 +1493,7 @@ Datos Despachante / Nº de Despachante = 0723`;
   }
 
   // para las pruebas
-  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, leerFijos: () => leerFijos(), control, textoJunto, asegurarNCM, glosaNCM };
+  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, control, textoJunto, asegurarSugerencia, glosaNCM, valoresFormulario, valoresInicio, defTramite, estado: () => estado };
 
   // ---------------------------------------------------------------- arranque
 
