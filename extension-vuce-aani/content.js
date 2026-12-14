@@ -1572,7 +1572,10 @@ KILOGRAMOS = KIEI`,
     raiz = panelHost.attachShadow({ mode: 'open' });
     raiz.innerHTML = `<style>${CSS}</style><button class="fab" id="fab">VUCE · trámites</button><div id="pan"></div>`;
     document.documentElement.appendChild(panelHost);
-    raiz.getElementById('fab').addEventListener('click', () => { abierto = !abierto; render(); });
+    raiz.getElementById('fab').addEventListener('click', () => {
+      abierto = !abierto; render();
+      if (abierto && archivoCompartido && !estado.corriendo) sincronizar(true);
+    });
   }
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1594,12 +1597,16 @@ KILOGRAMOS = KIEI`,
       if (!(s.columnas || []).length) { alert('El trámite necesita una sección [Columnas] con al menos una columna.'); return false; }
       if (!(s.inicio || []).some(([k]) => etiq(k) === 'tramite')) { alert('Falta "Trámite = …" en [Inicio] (la opción de la lista Trámite).'); return false; }
       c.tramites[editando.slice(2)] = texto;
+      marcarCambio(editando);
     } else if (editando.startsWith('c:')) {
       if (!(leerIni(texto).inicio || []).some(([k]) => etiq(k) === 'nro documento')) { alert('Falta "Nro Documento = …" en [Inicio].'); return false; }
       c.clientes[editando.slice(2)] = texto;
+      marcarCambio(editando);
     } else {
       c.comun = texto;
+      marcarCambio('comun');
     }
+    sincronizar(true);
     return true;
   }
 
@@ -1619,16 +1626,176 @@ KILOGRAMOS = KIEI`,
     const j = JSON.parse(await file.text());
     if (!j || typeof j.clientes !== 'object' || typeof j.tramites !== 'object') throw new Error('no es una configuración de esta extensión');
     const reemplazar = confirm('Aceptar: reemplazar toda la configuración por la del archivo.\nCancelar: sumar los clientes y trámites del archivo a los que ya hay.');
-    if (reemplazar) estado.config = { comun: j.comun || '', clientes: j.clientes, tramites: j.tramites };
-    else {
+    const viejos = [...Object.keys(estado.config.clientes).map((k) => 'c:' + k), ...Object.keys(estado.config.tramites).map((k) => 't:' + k)];
+    if (reemplazar) {
+      estado.config = { comun: j.comun || '', clientes: j.clientes, tramites: j.tramites, mod: {}, borrados: {}, vistos: estado.config.vistos };
+      for (const k of viejos) if (!(k.startsWith('c:') ? j.clientes : j.tramites)[k.slice(2)]) marcarCambio(k, true);
+      marcarCambio('comun');
+    } else {
       Object.assign(estado.config.clientes, j.clientes);
       Object.assign(estado.config.tramites, j.tramites);
-      if (j.comun && !estado.config.comun.trim()) estado.config.comun = j.comun;
+      if (j.comun && !estado.config.comun.trim()) { estado.config.comun = j.comun; marcarCambio('comun'); }
     }
+    Object.keys(j.clientes).forEach((k) => marcarCambio('c:' + k));
+    Object.keys(j.tramites).forEach((k) => marcarCambio('t:' + k));
+    sincronizar(true);
     if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
     if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
     editando = 'comun';
     log(`Configuración importada: ${Object.keys(j.clientes).length} cliente(s), ${Object.keys(j.tramites).length} trámite(s).`);
+  }
+
+
+  // ---------------------------------------------------------------- archivo compartido
+
+  /*
+   * La configuración se puede vincular a un archivo .json en una carpeta compartida (red, Drive…).
+   * Cada ficha (común, cada cliente, cada trámite) lleva la hora de su último cambio, y los borrados
+   * quedan anotados: al sincronizar se queda, ficha por ficha, con la versión más nueva de las dos.
+   */
+  let archivoCompartido = null;
+  let compartido = { estado: 'no', nombre: '', hora: '', error: '' }; // no | ok | permiso | error
+
+  function idb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('elgonza_vuce', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('archivos');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  async function idbGuardar(clave, valor) {
+    const db = await idb();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('archivos', 'readwrite');
+      if (valor == null) tx.objectStore('archivos').delete(clave); else tx.objectStore('archivos').put(valor, clave);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  }
+  async function idbLeer(clave) {
+    const db = await idb();
+    return new Promise((res, rej) => {
+      const r = db.transaction('archivos').objectStore('archivos').get(clave);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+
+  /** Anota que una ficha ('comun', 'c:Nombre', 't:Nombre') cambió o se borró. */
+  function marcarCambio(clave, borrada) {
+    const c = estado.config;
+    c.mod = c.mod || {}; c.borrados = c.borrados || {};
+    if (borrada) { c.borrados[clave] = Date.now(); delete c.mod[clave]; } else { c.mod[clave] = Date.now(); delete c.borrados[clave]; }
+  }
+
+  /** Une dos configuraciones, ficha por ficha, quedándose con la más nueva. */
+  function unirConfig(a, b) {
+    const res = { comun: '', clientes: {}, tramites: {}, mod: {}, borrados: {}, vistos: [...new Set([...(a.vistos || []), ...(b.vistos || [])])] };
+    const ficha = (cfg, k) => {
+      const ts = (cfg.mod || {})[k] || 0; const bo = (cfg.borrados || {})[k] || 0;
+      const texto = k === 'comun' ? cfg.comun : k.startsWith('c:') ? (cfg.clientes || {})[k.slice(2)] : (cfg.tramites || {})[k.slice(2)];
+      const borrada = bo > ts;
+      return { ts: borrada ? bo : (texto != null ? ts : -1), borrada, existe: texto != null && !borrada, texto, bo };
+    };
+    const claves = new Set(['comun']);
+    for (const cfg of [a, b]) {
+      Object.keys(cfg.clientes || {}).forEach((k) => claves.add('c:' + k));
+      Object.keys(cfg.tramites || {}).forEach((k) => claves.add('t:' + k));
+      Object.keys(cfg.borrados || {}).forEach((k) => claves.add(k));
+    }
+    for (const k of claves) {
+      const fa = ficha(a, k); const fb = ficha(b, k);
+      const g = fb.ts > fa.ts || (fb.ts === fa.ts && !fa.existe && fb.existe) ? fb : fa;
+      if (g.borrada && g.bo) { res.borrados[k] = g.bo; continue; }
+      if (!g.existe) continue;
+      if (g.ts) res.mod[k] = g.ts;
+      if (k === 'comun') res.comun = g.texto;
+      else if (k.startsWith('c:')) res.clientes[k.slice(2)] = g.texto;
+      else res.tramites[k.slice(2)] = g.texto;
+    }
+    return res;
+  }
+
+  const ordenado = (o) => Object.keys(o || {}).sort().map((k) => [k, o[k]]);
+  const huella = (cfg) => JSON.stringify([cfg.comun, ordenado(cfg.clientes), ordenado(cfg.tramites), ordenado(cfg.mod), ordenado(cfg.borrados)]);
+
+  /** Lee el archivo compartido, une con lo local y, si hay algo nuevo de este lado, lo escribe. */
+  async function sincronizar(pedirPermiso) {
+    if (!archivoCompartido) return false;
+    try {
+      let perm = await archivoCompartido.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted' && pedirPermiso) perm = await archivoCompartido.requestPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') { compartido = { ...compartido, estado: 'permiso' }; render(); return false; }
+      const texto = await (await archivoCompartido.getFile()).text();
+      let remoto = null;
+      if (texto.trim()) {
+        remoto = JSON.parse(texto);
+        if (!remoto || typeof remoto.clientes !== 'object' || typeof remoto.tramites !== 'object') throw new Error('el archivo no es una configuración de esta extensión');
+      }
+      const antes = huella(estado.config);
+      const unida = remoto ? unirConfig(estado.config, remoto) : estado.config;
+      if (!remoto || huella(unida) !== huella(remoto)) {
+        const w = await archivoCompartido.createWritable();
+        await w.write(JSON.stringify({ elgonza_vuce: 1, ...unida }, null, 2));
+        await w.close();
+      }
+      estado.config = unida;
+      if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
+      if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
+      if (huella(unida) !== antes) log(`Configuración actualizada desde ${archivoCompartido.name}.`);
+      compartido = { estado: 'ok', nombre: archivoCompartido.name, hora: new Date().toLocaleTimeString('es-UY', { hour12: false }), error: '' };
+      await guardar();
+      render();
+      return true;
+    } catch (e) {
+      compartido = { ...compartido, estado: 'error', error: e.message };
+      render();
+      return false;
+    }
+  }
+
+  async function vincularArchivo(crear) {
+    const tipos = [{ description: 'Configuración VUCE', accept: { 'application/json': ['.json'] } }];
+    let h;
+    try {
+      h = crear
+        ? await window.showSaveFilePicker({ suggestedName: 'vuce_configuracion.json', types: tipos })
+        : (await window.showOpenFilePicker({ types: tipos, multiple: false }))[0];
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      alert('No pude abrir el selector de archivos: ' + e.message); return;
+    }
+    archivoCompartido = h;
+    compartido = { estado: 'no', nombre: h.name, hora: '', error: '' };
+    await idbGuardar('compartido', h);
+    if (await sincronizar(true)) log(`Vinculado al archivo compartido ${h.name}.`);
+  }
+
+  async function desvincularArchivo() {
+    archivoCompartido = null;
+    compartido = { estado: 'no', nombre: '', hora: '', error: '' };
+    await idbGuardar('compartido', null);
+    log('Archivo compartido desvinculado (la configuración queda solo en esta computadora).');
+  }
+
+  async function cargarArchivoCompartido() {
+    try {
+      archivoCompartido = (await idbLeer('compartido')) || null;
+      if (archivoCompartido) { compartido.nombre = archivoCompartido.name; await sincronizar(false); }
+    } catch (e) { /* sin IndexedDB: nada */ }
+  }
+
+  function htmlCompartido(dis) {
+    const c = compartido;
+    const est = c.estado === 'ok' ? `<span class="ok">sincronizado ${esc(c.hora)}</span>`
+      : c.estado === 'permiso' ? '<span class="revisar">falta permiso</span>'
+        : c.estado === 'error' ? `<span class="error">error: ${esc(c.error)}</span>` : '';
+    return `<div class="fila"><span class="nota">Archivo compartido: ${archivoCompartido ? `<b>${esc(c.nombre)}</b> ${est}` : 'ninguno (la configuración queda solo en esta computadora)'}</span></div>
+      <div class="fila">
+        ${archivoCompartido ? `<button class="b" id="bSync" ${dis}>${c.estado === 'permiso' ? 'Dar permiso' : 'Sincronizar'}</button>
+          <button class="b" id="bDesvincular" ${dis}>Desvincular</button>`
+        : `<button class="b" id="bVincular" ${dis}>Usar archivo compartido…</button>
+          <button class="b" id="bCrearArchivo" ${dis}>Crear archivo compartido…</button>`}
+      </div>`;
   }
 
   function render() {
@@ -1681,7 +1848,11 @@ KILOGRAMOS = KIEI`,
               <button class="b" id="bExportar">Exportar configuración</button>
               <button class="b" id="bImportar" ${dis}>Importar…</button>
               <input type="file" id="iConfig" accept=".json"></div>
+            ${htmlCompartido(dis)}
           </div>` : ''}
+          ${!verFijos && archivoCompartido && compartido.estado !== 'ok' ? `<div class="pausa">El archivo compartido
+            <b>${esc(compartido.nombre)}</b> ${compartido.estado === 'permiso' ? 'necesita permiso para leerlo' : 'no se pudo leer: ' + esc(compartido.error)}.
+            <div class="fila"><button class="b" id="bSync" ${dis}>${compartido.estado === 'permiso' ? 'Dar permiso' : 'Reintentar'}</button></div></div>` : ''}
           ${conBorrador ? `<div class="nota">Elegí uno o más borradores del DUA (PDF). Cada borrador es una operación;
             el cliente sale del RUT del importador. Después marcá qué ítems cargar.</div>
           <div class="fila">
@@ -1721,7 +1892,11 @@ KILOGRAMOS = KIEI`,
     $('cerrarPanel').onclick = () => { abierto = false; render(); };
     $('sTramite').onchange = (e) => { estado.tramite = e.target.value; guardar(); render(); };
     $('sCliente').onchange = (e) => { estado.cliente = e.target.value; guardar(); render(); };
-    $('bConfig').onclick = () => { verFijos = !verFijos; render(); };
+    $('bConfig').onclick = () => { verFijos = !verFijos; render(); if (verFijos) sincronizar(true); };
+    if ($('bSync')) $('bSync').onclick = () => sincronizar(true);
+    if ($('bDesvincular')) $('bDesvincular').onclick = () => { if (confirm('¿Dejar de usar el archivo compartido en esta computadora? (el archivo no se borra)')) desvincularArchivo(); };
+    if ($('bVincular')) $('bVincular').onclick = () => vincularArchivo(false);
+    if ($('bCrearArchivo')) $('bCrearArchivo').onclick = () => vincularArchivo(true);
     if ($('sEditar')) {
       $('sEditar').onchange = (e) => { editando = e.target.value; render(); };
       $('bGuardarFijos').onclick = () => {
@@ -1734,13 +1909,14 @@ KILOGRAMOS = KIEI`,
         const n = (prompt('Nombre del cliente nuevo (por ejemplo la razón social):') || '').trim();
         if (!n) return;
         if (buscarNombre(cfg.clientes, n) && norm(buscarNombre(cfg.clientes, n)) === norm(n)) { alert('Ya hay un cliente con ese nombre.'); return; }
-        cfg.clientes[n] = plantillaCliente(); editando = 'c:' + n; estado.cliente = n; $('tFijos').blur(); log(`Cliente nuevo: ${n}. Completá sus datos y Guardar.`);
+        cfg.clientes[n] = plantillaCliente(); marcarCambio('c:' + n); editando = 'c:' + n; estado.cliente = n; $('tFijos').blur(); log(`Cliente nuevo: ${n}. Completá sus datos y Guardar.`);
       };
       $('bNuevoTramite').onclick = () => {
         const n = (prompt('Código del trámite nuevo (como aparece en la línea de "Trámites pendientes", por ejemplo PFAA):') || '').trim();
         if (!n) return;
         if (cfg.tramites[n] != null) { alert('Ya hay un trámite con ese nombre.'); return; }
         cfg.tramites[n] = `[Inicio]\nCódigo de régimen = \nEntidad = \nTrámite = ${n}\n\n[Opciones]\nLínea = ${n}\nProducto = \nSugerencias = \n\n[Columnas]\n\n[Formulario]\n`;
+        marcarCambio('t:' + n);
         editando = 't:' + n; estado.tramite = n; $('tFijos').blur(); log(`Trámite nuevo: ${n}. Completá su definición y Guardar.`);
       };
       $('bBorrar').onclick = () => {
@@ -1749,6 +1925,8 @@ KILOGRAMOS = KIEI`,
         if (Object.keys(cfg[tipo]).length < 2) { alert('Tiene que quedar al menos uno.'); return; }
         if (!confirm(`¿Borrar ${tipo === 'clientes' ? 'el cliente' : 'el trámite'} "${n}"?`)) return;
         delete cfg[tipo][n];
+        marcarCambio(editando, true);
+        sincronizar(true);
         if (estado.cliente === n) estado.cliente = Object.keys(cfg.clientes)[0];
         if (estado.tramite === n) estado.tramite = Object.keys(cfg.tramites)[0];
         editando = 'comun'; $('tFijos').blur(); log(`Borrado: ${n}.`);
@@ -1790,7 +1968,8 @@ KILOGRAMOS = KIEI`,
       };
     }
     $('cPausa').onchange = (e) => { estado.pausarAntes = e.target.checked; guardar(); };
-    $('bIniciar').onclick = () => {
+    $('bIniciar').onclick = async () => {
+      if (archivoCompartido) await sincronizar(true);
       const pendientes = estado.filas.filter((f) => f.estado === 'pendiente');
       const resumen = [...new Set(pendientes.map((f) => `${tramiteDe(f)} de ${clienteDe(f)}`))].join(', ');
       if (!confirm(`Se van a crear y enviar ${pendientes.length} solicitud(es) en VUCE (${resumen}). ¿Seguimos?`)) return;
@@ -1822,7 +2001,8 @@ KILOGRAMOS = KIEI`,
   }
 
   // para las pruebas
-  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, control, textoJunto, asegurarSugerencia, glosaNCM, valoresFormulario, valoresInicio, defTramite, parsearBorrador, textoPdf, estado: () => estado };
+  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, control, textoJunto, asegurarSugerencia, glosaNCM, valoresFormulario, valoresInicio, defTramite, parsearBorrador, textoPdf, estado: () => estado, unirConfig, sincronizar, marcarCambio,
+    usarArchivo: (h) => { archivoCompartido = h; } };
 
   // ---------------------------------------------------------------- arranque
 
@@ -1830,6 +2010,7 @@ KILOGRAMOS = KIEI`,
     await cargar();
     crearPanel();
     render();
+    if (!estado.corriendo) await cargarArchivoCompartido();
     reanudar();
   })();
 })();

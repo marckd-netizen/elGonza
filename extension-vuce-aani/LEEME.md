@@ -86,6 +86,20 @@ empiezan con `#` son notas.
 
 Qué gana cuando un campo está en varios lados: trámite < común < cliente < cliente para ese trámite < columna de la tabla.
 
+### Configuración compartida entre computadoras
+
+La configuración se guarda en el Chrome de cada computadora. Para que todos vean los mismos clientes y trámites, se
+vincula la extensión a un **archivo compartido** (un `.json` en una carpeta de red o en Google Drive para escritorio):
+
+1. En una computadora: **Configurar → Crear archivo compartido…** y guardarlo en la carpeta compartida
+   (por ejemplo `\\servidor\elgonza\vuce_configuracion.json` o `G:\Mi unidad\elGonza\vuce_configuracion.json`).
+2. En las demás: **Configurar → Usar archivo compartido…** y elegir ese mismo archivo. Lo que ya tenían se suma.
+3. Listo: cada vez que se abre el panel, se entra a Configurar, se guarda una ficha o se aprieta Iniciar, la extensión
+   lee el archivo y guarda ahí sus cambios. Ficha por ficha gana la versión más nueva, y los borrados también se pasan.
+
+Chrome puede pedir permiso para el archivo ("Dar permiso") cuando se vuelve a abrir el navegador; conviene elegir
+"Permitir en cada visita". **Desvincular** deja de usarlo en esa computadora (el archivo no se borra).
+
 **+ Cliente** y **+ Trámite** crean una ficha nueva con la plantilla para completar; **Guardar** la guarda.
 **Exportar configuración** baja un `.json` con todo (sirve de respaldo o para pasarlo a otra PC) e **Importar…** lo
 vuelve a cargar, reemplazando o sumando.
