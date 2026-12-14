@@ -965,9 +965,11 @@ KILOGRAMOS = KIEI`,
       const ult = String(valor).slice(-1);
       tecla(input, ult, ult.charCodeAt(0));
       let sug = null;
-      try { sug = await esperar(() => sugerencia(input, valor), 6000, `la sugerencia de "${clave}"`); } catch (e) {
+      // a veces VUCE elige solo (una única coincidencia) y la lista ni se ve: no esperar de más
+      try { sug = await esperar(() => (esNCM && listo() ? 'listo' : sugerencia(input, valor)), 4000, `la sugerencia de "${clave}"`); } catch (e) {
         if (e.message === 'DETENIDO') throw e;
       }
+      if (sug === 'listo') break;
       if (sug) {
         if (sug.tagName === 'OPTION') {
           const sel = sug.parentElement.closest('select');
@@ -980,6 +982,7 @@ KILOGRAMOS = KIEI`,
         sug.dispatchEvent(new win.MouseEvent('click', op));
       } else {
         // sin lista a la vista: flecha abajo + Enter
+        log(`No vi la lista de sugerencias de "${partirClave(clave).campo}": pruebo con flecha abajo + Enter`);
         tecla(input, 'ArrowDown', 40);
         await sleep(400);
         tecla(input, 'Enter', 13);
