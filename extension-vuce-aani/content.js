@@ -269,6 +269,8 @@ Filas = 362, 323, 20`,
   };
   let detener = false;
   let ejecutando = false;
+  let saliendo = false; // la página se está yendo (navegación)
+  window.addEventListener('beforeunload', () => { saliendo = true; });
   let cedido = false; // otra pestaña siguió con el trabajo: esta no toca más el estado
   let respuestaPausa = null;
 
@@ -988,7 +990,8 @@ Filas = 362, 323, 20`,
       const fila = el.closest('tr') || el.parentElement && el.parentElement.parentElement;
       if (!fila) continue;
       const ctl = [...fila.querySelectorAll('a, button, img, i, span, div, [role=button]')].filter((e) => visible(e) && !e.contains(el));
-      const puntos = ctl.find((e) => /^(\.{3}|…|•••|⋯|···)$/.test((textoDe(e) || '').trim()))
+      const esPuntos = (e) => /^\(?(\.{3}|…|•••|⋯|···)\)?$/.test((textoDe(e) || '').trim());
+      const puntos = ctl.find((e) => esPuntos(e) && !ctl.some((o) => o !== e && e.contains(o) && esPuntos(o)))
         || ctl.find((e) => /accion|opcion|menu|more|mas/i.test(`${e.title || ''} ${e.getAttribute('aria-label') || ''} ${e.className || ''}`));
       if (puntos) return puntos;
       const ult = ctl.filter((e) => e.matches('a, button, img, [role=button]'));
@@ -1006,9 +1009,28 @@ Filas = 362, 323, 20`,
     const ej = await esperar(() => buscarTexto('Ejecutar')[0], 10000, 'la opción "Ejecutar"');
     const link = ej.closest('a');
     if (link) link.removeAttribute('target'); // que abra en esta misma pestaña
+    // el menú "(...)" de VUCE es una copia: la acción de verdad es una imagen oculta de la fila
+    const conId = ej.closest('[data-k2btools-originalid]');
+    const original = conId ? ej.ownerDocument.getElementById(conId.getAttribute('data-k2btools-originalid')) : null;
     await irAlPaso('formulario');
     log(`Fila ${estado.actual + 1}: Ejecutar ${d.linea}`);
     clic(link || ej);
+    const avanzo = () => saliendo || cedido || enFormulario();
+    try { await esperar(avanzo, 8000, 'el formulario'); } catch (e) {
+      if (e.message === 'DETENIDO') throw e;
+      if (original) {
+        log('El menú no respondió: aprieto la acción Ejecutar de la fila directamente');
+        clic(original);
+        try { await esperar(avanzo, 8000, 'el formulario'); } catch (e2) {
+          if (e2.message === 'DETENIDO') throw e2;
+          // última: que la página dispare la acción ella misma
+          const sc = ej.ownerDocument.createElement('script');
+          sc.textContent = `(function(){var e=document.getElementById(${JSON.stringify(original.id)});if(window.jQuery)jQuery(e).trigger('click');else e.click();})();`;
+          (ej.ownerDocument.head || ej.ownerDocument.documentElement).appendChild(sc);
+          sc.remove();
+        }
+      }
+    }
     await esperar(enFormulario, 60000, `el formulario de ${d.nombre}`);
   }
 
