@@ -266,7 +266,7 @@ def _leer_fecha(s):
 def _numero_factura(texto):
     # proforma usada como factura: «P/I No.: UAS260803»
     m = re.search(r"(?i)\bP\s*/\s*I\s*(?:NO|N[º°]|#)\.?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-/]*\d[A-Z0-9\-/]*)", texto)
-    if m and not re.search(r"(?i)\b(?:COMMERCIAL\s+)?INVOICE\s*(?:NO|N[º°]|NUMBER|#)\.?\s*[:#]?\s*[A-Z0-9]*\d", texto):
+    if m and not re.search(r"(?i)\b(?:COMMERCIAL\s+)?INVOICE\s*(?:NO|N[º°]|NUMBER|#)\.?\s*[:#]?\s*[A-Z0-9][A-Z0-9\-/]*\d", texto):
         return m.group(1)
     # facturas chinas: «发票编号 MRR10» (número de factura) o «发票号码: …»
     m = re.search(r"发\s*票\s*(?:编\s*号|号\s*码?)\s*[:：]?\s*([A-Z0-9][A-Z0-9\-/]*\d[A-Z0-9\-/]*)", texto)
