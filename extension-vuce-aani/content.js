@@ -69,6 +69,42 @@ Nro Documento = 214771440017
 
 [Formulario INCH]
 Nº de registro de empresa CJPPU = 5622`,
+    'CLAY': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 210247330019
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 5923`,
+    'GLOBAL MED': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 218906140019
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 7989`,
+    'KEY MEDICAL': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 214804920012
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 5684`,
+    'NELSON ARCOS': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 210969130015
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 70`,
+    'SUAL': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 211444010015
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 6651`,
+    'TRESUL': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 211423960014
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 3063`,
   };
 
   const TRAMITES_POR_DEFECTO = {
