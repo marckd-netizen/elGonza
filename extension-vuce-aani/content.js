@@ -269,9 +269,10 @@ Filas = 362, 323, 20`,
   };
   let detener = false;
   let ejecutando = false;
+  let cedido = false; // otra pestaña siguió con el trabajo: esta no toca más el estado
   let respuestaPausa = null;
 
-  const guardar = () => chrome.storage.local.set({ [CLAVE]: estado });
+  const guardar = () => (cedido ? Promise.resolve() : chrome.storage.local.set({ [CLAVE]: estado }));
   const cargar = async () => {
     const r = await chrome.storage.local.get(CLAVE);
     if (r[CLAVE]) estado = Object.assign(estado, r[CLAVE]);
@@ -309,8 +310,34 @@ Filas = 362, 323, 20`,
 
   // Un solo "trabajador" a la vez, aunque haya varias pestañas de VUCE abiertas.
   let latido = null;
-  async function tomarLock(esperarMs) {
+  /** Late cada 2 s. Si otra pestaña se quedó con el trabajo (el formulario se abrió allá), esta se retira. */
+  function empezarLatido(robe) {
+    clearInterval(latido);
+    latido = setInterval(async () => {
+      if (!robe) {
+        const r = (await chrome.storage.local.get(CLAVE_LOCK))[CLAVE_LOCK];
+        if (r && r.id !== YO && Date.now() - r.t < 6000) { ceder(); return; }
+      }
+      chrome.storage.local.set({ [CLAVE_LOCK]: { id: YO, t: Date.now() } });
+    }, 2000);
+  }
+
+  function ceder() {
+    clearInterval(latido); latido = null;
+    cedido = true;
+    detener = true;
+    estado.log.push(`${new Date().toLocaleTimeString('es-UY', { hour12: false })}  El formulario se abrió en otra pestaña: sigo allá.`);
+    render();
+  }
+
+  /** `robar`: esta pestaña tiene el formulario abierto y se queda con el trabajo aunque otra lo tenga. */
+  async function tomarLock(esperarMs, robar) {
     const fin = Date.now() + esperarMs;
+    if (robar) {
+      await chrome.storage.local.set({ [CLAVE_LOCK]: { id: YO, t: Date.now() } });
+      empezarLatido(true);
+      return true;
+    }
     for (;;) {
       const r = (await chrome.storage.local.get(CLAVE_LOCK))[CLAVE_LOCK];
       if (!r || r.id === YO || Date.now() - r.t > 6000) {
@@ -318,8 +345,7 @@ Filas = 362, 323, 20`,
         await sleep(300);
         const r2 = (await chrome.storage.local.get(CLAVE_LOCK))[CLAVE_LOCK];
         if (r2 && r2.id === YO) {
-          clearInterval(latido);
-          latido = setInterval(() => chrome.storage.local.set({ [CLAVE_LOCK]: { id: YO, t: Date.now() } }), 2000);
+          empezarLatido(false);
           return true;
         }
       }
@@ -1671,12 +1697,12 @@ Filas = 362, 323, 20`,
     await irAlPaso('hecho');
   }
 
-  async function correr() {
-    if (ejecutando) return;
+  async function correr(robar) {
+    if (ejecutando || cedido) return;
     ejecutando = true;
     detener = false;
     try {
-      if (!(await tomarLock(15000))) { log('Hay otra pestaña de VUCE trabajando; sigo ahí.'); return; }
+      if (!(await tomarLock(15000, robar))) { log('Hay otra pestaña de VUCE trabajando; sigo ahí.'); return; }
       while (estado.corriendo) {
         let i = estado.actual;
         if (i < 0 || !estado.filas[i] || estado.filas[i].estado !== 'pendiente') {
@@ -1718,6 +1744,7 @@ Filas = 362, 323, 20`,
       }
     } finally {
       ejecutando = false;
+      if (cedido) return; // eslint-disable-line no-unsafe-finally
       if (!detener && estado.corriendo && !estado.filas.some((x) => x.estado === 'pendiente')) {
         const ok = estado.filas.filter((x) => x.estado === 'ok').length;
         log(`Terminado: ${ok} de ${estado.filas.length} enviada(s).`);
@@ -1738,10 +1765,15 @@ Filas = 362, 323, 20`,
     if (f && f.estado === 'pendiente' && estado.paso === 'datos_operacion' && !enInicioOperacion()) estado.paso = 'inicio';
     if (f && f.estado === 'pendiente' && estado.paso === 'pausa') estado.paso = enFormulario() ? 'formulario' : 'operacion_creada';
     estado.pausa = null;
+    // "Ejecutar" puede abrir el formulario en una pestaña nueva: si es esta, se queda con el trabajo
+    let robar = false;
+    if (f && f.estado === 'pendiente' && estado.paso === 'formulario') {
+      try { robar = !!(await esperar(enFormulario, 20000, 'el formulario')); } catch (e) { robar = false; }
+    }
     await guardar();
-    log('Sigo con el proceso…');
+    log(robar ? 'Se abrió el formulario en esta pestaña: sigo acá…' : 'Sigo con el proceso…');
     await sleep(1500);
-    correr();
+    correr(robar);
   }
 
   // ---------------------------------------------------------------- resultados
