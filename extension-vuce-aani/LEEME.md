@@ -8,8 +8,9 @@ baja una planilla:
 | 6584227 | BIOACTIVE | EQ-INTERNACIONAL | AANI | 185359 | 900 | 15 | 10 | Carrasco | |
 
 La columna Observación solo se llena cuando algo no salió bien. Viene configurada con los trámites **AANI**
-(DGSA · Certificado provisorio para importación de alimento para animales) e **INCH** (CJPPU · Pago de tasa
-instrumental médica), y los clientes **EQ-INTERNACIONAL** y **BADESUR**.
+(DGSA · Certificado provisorio para importación de alimento para animales), **INCH** (CJPPU · Pago de tasa
+instrumental médica) e **ICAR** (MGAP · Comité de importaciones), y los clientes EQ-INTERNACIONAL, BADESUR, OSAN,
+FRIGORIFICO LAS PIEDRAS y los de instrumental médico.
 
 ## Instalar (una sola vez)
 
@@ -62,6 +63,21 @@ borrador (Mega System). Cada borrador es una operación:
 - Antes de ENVIAR comprueba que el *Total valor CIF* de VUCE dé la suma de los ítems marcados.
 - La planilla guarda operación, descripciones, carpeta, RUT, ítems, NCM y CIF.
 
+### ICAR: cliente y frontera
+
+Con el trámite **ICAR** elegido no hay tabla: se elige el **Cliente**, se escribe la **Frontera** (OSAN trae
+Fray Bentos ya puesta) y **Agregar a la lista**. Cada una es una operación. Al ejecutar:
+
+- En *Inicio Operación* elige MGAP → ICAR Comité de importaciones y CONFIRMA; en *Trámites pendientes* ejecuta la
+  línea **COMI**.
+- Completa los datos del importador (teléfono, e-mail, despachante), las preguntas en No, país de origen
+  Argentina, especie Aves, 28000 kg, Argentina-SENASA, el detalle del proceso, transporte Terrestre, destino
+  final, tránsito No y depósito de frío Sí.
+- Carga las tres grillas con **+ Agregar**: los 8 productos (M13, M14, M6, 3563, M1, M5, M1875, m53; espera a que
+  VUCE muestre la Denominación y pone GUANAHANI 3449 y Caja de cartón), la frontera en *Punto de ingreso al país*
+  y los depósitos 362, 323 y 20 en *Establecimientos en UY*. Si una fila ya está en la grilla no la repite.
+- Si una ventana no queda bien (por ejemplo VUCE no trae el producto), para y pide completarla a mano.
+
 ## Configurar clientes y trámites
 
 **Configurar** abre un editor con tres tipos de ficha. Cada una es texto, un campo por línea:
@@ -83,6 +99,14 @@ empiezan con `#` son notas.
   - Para trámites que salen del borrador (como INCH): `Entrada = borrador`, `Certificado = INCH` y
     `Formulario = <un campo propio del formulario>` en `[Opciones]`; `[Ítems]` (dato del borrador = campo de la
     ventana "Item"), `[Formulario ítem]` (fijos de esa ventana) y `[Unidades]` (unidad del borrador = opción de VUCE).
+  - `Entrada = simple` (como ICAR): en el panel se elige el cliente y se completan las columnas a mano. Una columna
+    `= @nombre` no es un campo del formulario: es un dato que se usa en una grilla.
+  - `[Grilla <título>]`: una tabla del formulario con **+ Agregar**. `Campos` = los campos de la ventana que cambian
+    por fila (separados por `;`), `Filas = a, b, c` (o una línea `Fila = a ; b` por fila; `@frontera` toma el dato de
+    la columna), `Espera` = lo que VUCE completa solo con el primer campo, y el resto son valores iguales en todas
+    las filas. Un cliente puede tener su propia `[Grilla …]` con otros productos y reemplaza la del trámite.
+- En el cliente, `[Valores ICAR]` son los valores que aparecen ya puestos para las columnas (Frontera = Fray Bentos).
+- Las preguntas largas se pueden escribir solo con el principio (`¿La mercadería ingreso como tránsito = No`).
 
 Qué gana cuando un campo está en varios lados: trámite < común < cliente < cliente para ese trámite < columna de la tabla.
 
