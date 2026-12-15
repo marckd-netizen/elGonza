@@ -577,3 +577,10 @@ def test_precio_con_moneda_pegada_y_redondeado_y_packing_por_caja(tmp_path):
     assert [l.bruto for l in f.lineas] == [266.5, 22.4, 22.4, None]
     assert f.bultos == 15
     assert any("MRR10-137" in o and "no puede ser" in o for o in f.observaciones)
+
+
+def test_numero_proforma_y_fecha_con_ordinal():
+    from elgonza.planilla import _numero_factura
+    assert _numero_factura("COMMERCIAL INVOICE\nSold To： P/I No.: UAS260803") == "UAS260803"
+    assert _numero_factura("COMMERCIAL INVOICE No.: CI-77\nP/I No.: PI-5") == "CI-77"
+    assert _leer_fecha("18TH,OCT.,2026") == "18/10/2026"
