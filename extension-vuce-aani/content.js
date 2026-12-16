@@ -1442,13 +1442,17 @@ Filas = 362, 323, 20`,
   }
 
   /** El título de la grilla y su "+ Agregar" (el primero que viene después del título). */
-  function agregarDe(titulo) {
+  function agregarDe(titulo, campo) {
     const n = norm(titulo);
+    const nc = campo ? etiq(campo) : '';
     for (const doc of documentos()) {
-      const cands = [...doc.querySelectorAll('legend, h1, h2, h3, h4, h5, span, div, td, a, label, b, strong')];
-      const limpio = (el) => norm(textoDe(el)).replace(/^[^a-z0-9¿]+/, '').replace(/[^a-z0-9?)]+$/, '');
+      const cands = [...doc.querySelectorAll('legend, h1, h2, h3, h4, h5, h6, p, span, div, td, a, label, b, strong, font, caption, button')]
+        .filter((el) => !el.closest('.modal, [role=dialog]') || visible(el));
+      const limpio = (el) => norm(el.textContent).replace(/^[^a-z0-9¿]+/, '').replace(/[^a-z0-9?)]+$/, '');
       const tit = cands.find((el) => limpio(el) === n && visible(el))
-        || cands.find((el) => { const t = limpio(el); return t.includes(n) && t.length <= n.length + 12 && visible(el); });
+        || cands.find((el) => { const t = limpio(el); return t.includes(n) && t.length <= n.length + 12 && visible(el); })
+        // o por el título de la columna (PUNTO DE INGRESO AL PAÍS, N° DEPOSITO HABILITADO)
+        || (nc && [...doc.querySelectorAll('th')].find((el) => etiq(el.textContent) === nc && visible(el)));
       if (!tit) continue;
       const ag = [...doc.querySelectorAll('a, button, span, input[type=button]')].find((el) => /^\+?\s*agregar$/.test(norm(textoDe(el)))
         && visible(el) && (tit.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && !el.querySelector('a, button'));
@@ -1458,8 +1462,8 @@ Filas = 362, 323, 20`,
   }
 
   /** ¿La grilla ya tiene una fila con este valor? (texto de celda, valor de un campo u opción elegida) */
-  function filaEnGrilla(titulo, valor) {
-    const g = agregarDe(titulo);
+  function filaEnGrilla(titulo, valor, campo) {
+    const g = agregarDe(titulo, campo);
     if (!g) return false;
     const entre = (el) => (g.tit.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
       && (el.compareDocumentPosition(g.ag) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -1499,8 +1503,8 @@ Filas = 362, 323, 20`,
     for (const fila of g.filas) {
       if (detener) throw new Error('DETENIDO');
       const nombre = `${g.titulo} ${fila[0]}`;
-      if (filaEnGrilla(g.titulo, fila[0])) { log(`${nombre}: ya está.`); continue; }
-      const a = agregarDe(g.titulo);
+      if (filaEnGrilla(g.titulo, fila[0], g.campos[0])) { log(`${nombre}: ya está.`); continue; }
+      const a = agregarDe(g.titulo, g.campos[0]);
       if (!a) { noEncontrados.push(`la grilla "${g.titulo}"`); return; }
       clic(a.ag);
       let v;
