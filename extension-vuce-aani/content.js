@@ -513,10 +513,11 @@ Filas = 362, 323, 20`,
   }
 
   /** Texto de solo lectura que acompaña a una etiqueta (p. ej. "Nombre: EQ-INTERNACIONAL LTDA."). */
-  function textoJunto(clave) {
+  function textoJunto(clave, dentro) {
     const { sec, campo } = partirClave(clave);
-    const raiz = sec ? seccion(sec) : null;
-    for (const lab of etiquetas(campo, raiz, true)) {
+    const raiz = dentro || (sec ? seccion(sec) : null);
+    const exactas = etiquetas(campo, raiz);
+    for (const lab of exactas.length ? exactas : etiquetas(campo, raiz, true)) {
       const doc = lab.ownerDocument;
       const tw = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
       tw.currentNode = lab;
@@ -530,6 +531,9 @@ Filas = 362, 323, 20`,
         const t = n.textContent.replace(/\s+/g, ' ').trim();
         if (!t || !visible(n.parentElement)) continue;
         if (/[:*]\s*$/.test(t)) return ''; // ya es la etiqueta siguiente
+        // otra etiqueta con el mismo estilo (los ":" los pone el CSS): el dato está vacío
+        const pe = n.parentElement;
+        if (pe && lab.className && pe.tagName === lab.tagName && pe.className === lab.className) return '';
         // texto dentro de otra etiqueta ("Monto CIFF (U$S)" + "*" + ":" en piezas separadas)
         for (let p = n.parentElement, k = 0; p && k < 3; p = p.parentElement, k++) {
           if (p.contains(lab)) break;
@@ -1437,10 +1441,12 @@ Filas = 362, 323, 20`,
 
   /** El texto que VUCE muestra junto a una etiqueta dentro de una ventana ("Denominación: FORMADOS DE…"). */
   function textoEnVentana(dentro, etiqueta) {
+    const porDom = textoJunto(etiqueta, dentro);
+    if (porDom) return porDom;
     const sin = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const t = sin(dentro.innerText || '');
     const e = sin(etiqueta).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const m = new RegExp(`(?:^|\\n)[ \\t]*${e}[ \\t]*\\*?[ \\t]*:[ \\t]*\\n?[ \\t]*([^\\n]*)`, 'i').exec(t);
+    const m = new RegExp(`(?:^|\\n)[ \\t]*${e}[ \\t]*\\*?[ \\t]*:?[ \\t]*\\n*[ \\t]*([^\\n]*)`, 'i').exec(t);
     const v = m ? m[1].trim() : '';
     return /:\s*$/.test(v) ? '' : v;
   }
@@ -1471,7 +1477,7 @@ Filas = 362, 323, 20`,
           else if (c) { c.focus(); tecla(c, 'Tab', 9); disparar(c, 'change', 'blur', 'focusout'); }
           try { await esperar(() => textoEnVentana(v, g.espera), 8000, g.espera); } catch (e2) {
             if (e2.message === 'DETENIDO') throw e2;
-            bien = false;
+            log(`${nombre}: no vi "${g.espera}" en la ventana; sigo igual`);
           }
         }
       }
