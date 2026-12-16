@@ -1041,6 +1041,8 @@ Filas = 362, 323, 20`,
     const conId = ej.closest('[data-k2btools-originalid]');
     const original = conId ? ej.ownerDocument.getElementById(conId.getAttribute('data-k2btools-originalid')) : null;
     await irAlPaso('formulario');
+    // que VUCE abra el formulario en esta pestaña y no en una ventana nueva (Chrome la bloquearía)
+    for (const doc of documentos()) doc.documentElement.setAttribute('data-elgonza-misma', '1');
     log(`Fila ${estado.actual + 1}: Ejecutar ${d.linea}`);
     clic(link || ej);
     const avanzo = () => saliendo || cedido || enFormulario();
@@ -1052,10 +1054,7 @@ Filas = 362, 323, 20`,
         try { await esperar(avanzo, 8000, 'el formulario'); } catch (e2) {
           if (e2.message === 'DETENIDO') throw e2;
           // última: que la página dispare la acción ella misma
-          const sc = ej.ownerDocument.createElement('script');
-          sc.textContent = `(function(){var e=document.getElementById(${JSON.stringify(original.id)});if(window.jQuery)jQuery(e).trigger('click');else e.click();})();`;
-          (ej.ownerDocument.head || ej.ownerDocument.documentElement).appendChild(sc);
-          sc.remove();
+          ej.ownerDocument.dispatchEvent(new CustomEvent('elgonza-clic', { detail: original.id }));
         }
       }
       // a veces VUCE sigue recién cuando se mueve la página
