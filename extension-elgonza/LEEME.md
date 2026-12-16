@@ -1,4 +1,59 @@
-# VUCE · trámites · extensión de Chrome
+# elGonza · DNI y VUCE · extensión de Chrome
+
+Una sola extensión para los dos sitios: en **DNI** (tramitesdni.miem.gub.uy) aparece el botón **Licencias textiles**
+y en **VUCE** (portal.vuce.gub.uy) el botón **VUCE · trámites**. Cada parte trabaja solo en su sitio.
+
+## Instalar (una sola vez)
+
+1. Descomprimir `elgonza-extension.zip` en una carpeta fija (por ejemplo `C:\elGonza\extension`).
+2. En Chrome abrir `chrome://extensions`, activar **Modo de desarrollador** (arriba a la derecha).
+3. **Cargar extensión sin empaquetar** y elegir esa carpeta.
+4. Si tenías instaladas las extensiones separadas (*Licencias textiles DNI* y *VUCE trámites*), quitarlas.
+
+Para actualizarla: reemplazar los archivos de la carpeta y apretar ↻ en la extensión en `chrome://extensions`.
+
+**Al pasar de las extensiones separadas a esta**, la configuración de VUCE (clientes y trámites que agregaste o
+cambiaste) no pasa sola: antes de quitar la vieja, en VUCE → Configurar → **Exportar configuración**, y en la nueva
+**Importar…** ese archivo. Si usás el archivo compartido, alcanza con **Usar archivo compartido** en la nueva.
+
+## DNI · Licencias textiles
+
+Sube varias planillas de licencia textil al sitio de DNI (tramitesdni.miem.gub.uy) usando tu sesión ya abierta,
+y al final baja una planilla con el VU de cada archivo:
+
+| A | B | C |
+|---|---|---|
+| Tex_149130_0001.XLS | VU26080021242242 | |
+| Tex_149130_0002.XLS | | No se envió. DNI dijo al importar: … |
+
+La columna C solo se llena cuando algo no salió bien.
+
+### Usar
+
+1. Entrar a DNI con tu usuario, como siempre, y quedarse en la página de inicio (la de "Inicio de procesos").
+2. Abajo a la derecha aparece el botón **Licencias textiles**. Abrirlo.
+3. **Elegir carpeta** (toma todos los `.xls` / `.xlsx` de la carpeta) o **Elegir archivos**.
+4. **Iniciar**. Por cada archivo hace lo mismo que a mano: Licencia Textiles → Tipo ingreso *Planilla Excel* →
+   Seleccionar archivo → sube el archivo → Confirmar → Importar → Confirmar → lee el número de trámite → Cerrar.
+5. Con **Parar antes de enviar cada uno** marcado (viene marcado), se detiene antes del Confirmar final para que
+   revises los datos importados: **Continuar (enviar)** o **Saltear este**. Cuando ya confíes, desmarcalo y va de corrido.
+6. Al terminar, **Descargar planilla** (o **Copiar** y pegar en Excel).
+
+- Cada envío usa un formulario del saldo. Si el saldo llega a 0, se detiene.
+- Si DNI rechaza una planilla al importar, la marca como error con el mensaje de DNI y sigue con la siguiente.
+- Si la página se recarga en el medio, sigue sola. Si se recargó justo después de enviar, ese archivo queda
+  como **Revisar** (puede haberse creado el trámite: buscalo en DNI antes de volver a subirlo).
+- **Diagnóstico** baja un `diagnostico_dni.html` con la página tal como la ve la extensión. Si algo falla,
+  mandar ese archivo para ajustarla.
+
+### Cómo está hecha
+
+`dni.js` corre solo en `tramitesdni.miem.gub.uy`. Encuentra los botones por su texto (busca también dentro
+de los marcos de Apia), entrega el archivo al selector de la ventana "Documentos" y guarda el avance en el
+almacenamiento local de la extensión. No manda datos a ningún otro lado. `lib/xlsx.mini.min.js` es SheetJS
+(licencia Apache 2.0) para escribir la planilla.
+
+## VUCE · trámites
 
 Carga trámites en VUCE (portal.vuce.gub.uy), con tu sesión ya abierta, uno por cada fila de una tabla, y al final
 baja una planilla:
@@ -12,16 +67,7 @@ La columna Observación solo se llena cuando algo no salió bien. Viene configur
 instrumental médica) e **ICAR** (MGAP · Comité de importaciones), y los clientes EQ-INTERNACIONAL, BADESUR, OSAN,
 FRIGORIFICO LAS PIEDRAS (BRASIL y PARAGUAY) y los de instrumental médico.
 
-## Instalar (una sola vez)
-
-1. Descomprimir `vuce-aani.zip` en una carpeta fija (por ejemplo `C:\elGonza\vuce-aani`).
-2. En Chrome abrir `chrome://extensions`, activar **Modo de desarrollador** (arriba a la derecha).
-3. **Cargar extensión sin empaquetar** y elegir esa carpeta.
-
-Para actualizarla: reemplazar los archivos de la carpeta y apretar ↻ en la extensión en `chrome://extensions`.
-La configuración (clientes y trámites) se conserva al actualizar.
-
-## Usar
+### Usar
 
 1. Entrar a VUCE como siempre y quedarse en la página de inicio (la del botón INICIAR TRAMITE).
 2. Abajo a la derecha aparece **VUCE · trámites**. Elegir arriba el **Trámite** y el **Cliente**.
@@ -33,7 +79,7 @@ La configuración (clientes y trámites) se conserva al actualizar.
    **Continuar (ENVIAR)** o **Saltear esta**. Si falta algún campo o VUCE no mostró el producto, para igual y avisa.
 6. Al terminar, **Descargar planilla** (o **Copiar** y pegar en Excel).
 
-### La tabla (AANI)
+#### La tabla (AANI)
 
 | Cliente | Registro | Monto CIF | Kg bruto | Kg neto | Ingreso |
 |---|---|---|---|---|---|
@@ -48,7 +94,7 @@ La configuración (clientes y trámites) se conserva al actualizar.
 - Una columna extra cuyo título es un campo del formulario (por ejemplo `Destino de la Mercadería / Depósito`)
   pisa el valor precargado solo para esa fila.
 
-### INCH: desde el borrador del DUA
+#### INCH: desde el borrador del DUA
 
 Con el trámite **INCH** elegido, en vez de la tabla aparece **Elegir borrador(es)…**: se eligen uno o más PDF de
 borrador (Mega System). Cada borrador es una operación:
@@ -63,7 +109,7 @@ borrador (Mega System). Cada borrador es una operación:
 - Antes de ENVIAR comprueba que el *Total valor CIF* de VUCE dé la suma de los ítems marcados.
 - La planilla guarda operación, descripciones, carpeta, RUT, ítems, NCM y CIF.
 
-### ICAR: cliente y frontera
+#### ICAR: cliente y frontera
 
 Con el trámite **ICAR** elegido no hay tabla: se elige el **Cliente**, se escribe la **Frontera** (OSAN trae
 Fray Bentos ya puesta) y **Agregar a la lista**. Frigorífico Las Piedras está dos veces, **BRASIL** (Chuy, 8 productos)
@@ -79,7 +125,7 @@ y **PARAGUAY** (Paysandú, producto 7170), con sus propios datos, productos y el
   y los depósitos 362, 323 y 20 en *Establecimientos en UY*. Si una fila ya está en la grilla no la repite.
 - Si una ventana no queda bien (por ejemplo VUCE no trae el producto), para y pide completarla a mano.
 
-## Configurar clientes y trámites
+### Configurar clientes y trámites
 
 **Configurar** abre un editor con tres tipos de ficha. Cada una es texto, un campo por línea:
 `Sección / Campo = valor` (la sección es el recuadro del formulario, como *Datos del Beneficiario*). Las líneas que
@@ -111,7 +157,7 @@ empiezan con `#` son notas.
 
 Qué gana cuando un campo está en varios lados: trámite < común < cliente < cliente para ese trámite < columna de la tabla.
 
-### Configuración compartida entre computadoras
+#### Configuración compartida entre computadoras
 
 La configuración se guarda en el Chrome de cada computadora. Para que todos vean los mismos clientes y trámites, se
 vincula la extensión a un **archivo compartido** (un `.json` en una carpeta de red o en Google Drive para escritorio):
@@ -135,9 +181,9 @@ vuelve a cargar, reemplazando o sumando.
 - **Diagnóstico** baja un `diagnostico_vuce.html` con la página tal como la ve la extensión. Si algo falla en un
   paso, mandar ese archivo para ajustarla.
 
-## Cómo está hecha
+### Cómo está hecha
 
-`content.js` corre solo en `*.vuce.gub.uy`. Encuentra cada campo por su etiqueta (y su sección), los botones por su
+`vuce.js` corre solo en `*.vuce.gub.uy`. Encuentra cada campo por su etiqueta (y su sección), los botones por su
 texto, y guarda el avance y la configuración en el almacenamiento local de la extensión. No manda datos a ningún otro
 lado. `lib/xlsx.mini.min.js` es SheetJS (licencia Apache 2.0) para leer y escribir planillas; `lib/pdf.min.js` y
 `lib/pdf.worker.min.js` son PDF.js 3.11 de Mozilla (licencia Apache 2.0) para leer los borradores.

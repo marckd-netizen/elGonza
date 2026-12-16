@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "elGonza · VUCE trámites",
-  "version": "1.5.0",
-  "description": "Carga trámites en VUCE (AANI y los que se configuren) desde una tabla, con datos precargados por cliente, y devuelve una planilla con el número de operación y el producto de cada uno.",
+  "name": "elGonza · DNI y VUCE",
+  "version": "2.0.0",
+  "description": "Sube planillas de licencia textil a DNI (MIEM) y carga trámites en VUCE (AANI, INCH, ICAR…), y devuelve planillas con los números de cada uno.",
   "permissions": [
     "storage",
     "unlimitedStorage"
@@ -27,7 +27,18 @@
         "lib/xlsx.mini.min.js",
         "lib/pdf.min.js",
         "lib/pdf.worker.min.js",
-        "content.js"
+        "vuce.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://tramitesdni.miem.gub.uy/*"
+      ],
+      "js": [
+        "lib/xlsx.mini.min.js",
+        "dni.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
