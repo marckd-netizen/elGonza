@@ -464,7 +464,7 @@ Filas = 362, 323, 20`,
     const n = norm(nombre);
     for (const doc of documentos()) {
       const cands = [...doc.querySelectorAll('legend, h1, h2, h3, h4, h5, span, div, td, a, label')]
-        .filter((el) => norm(textoDe(el)).replace(/^[▾▼▸►\s]+/, '') === n && visible(el));
+        .filter((el) => norm(textoDe(el)).replace(/^[^a-z0-9¿]+/, '') === n && visible(el));
       for (const el of cands.filter((c) => !cands.some((o) => o !== c && c.contains(o)))) {
         const fs = el.closest('fieldset');
         if (fs) return fs;
@@ -1445,8 +1445,10 @@ Filas = 362, 323, 20`,
   function agregarDe(titulo) {
     const n = norm(titulo);
     for (const doc of documentos()) {
-      const tit = [...doc.querySelectorAll('legend, h1, h2, h3, h4, h5, span, div, td, a, label, b, strong')]
-        .find((el) => norm(textoDe(el)).replace(/^[▾▼▸►\s]+/, '') === n && visible(el));
+      const cands = [...doc.querySelectorAll('legend, h1, h2, h3, h4, h5, span, div, td, a, label, b, strong')];
+      const limpio = (el) => norm(textoDe(el)).replace(/^[^a-z0-9¿]+/, '').replace(/[^a-z0-9?)]+$/, '');
+      const tit = cands.find((el) => limpio(el) === n && visible(el))
+        || cands.find((el) => { const t = limpio(el); return t.includes(n) && t.length <= n.length + 12 && visible(el); });
       if (!tit) continue;
       const ag = [...doc.querySelectorAll('a, button, span, input[type=button]')].find((el) => /^\+?\s*agregar$/.test(norm(textoDe(el)))
         && visible(el) && (tit.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && !el.querySelector('a, button'));
@@ -1528,6 +1530,7 @@ Filas = 362, 323, 20`,
         const faltan = await completarLista(resto, v);
         if (faltan.length) { bien = false; faltan.forEach((x) => noEncontrados.push(`${nombre}: ${x}`)); }
       }
+      const visto = g.espera ? textoEnVentana(v, g.espera) : '';
       if (bien) {
         const gu = buscarTexto('Guardar').filter((e) => v.contains(e))[0];
         if (gu) clic(gu.closest('a, button') || gu);
@@ -1544,7 +1547,7 @@ Filas = 362, 323, 20`,
         if (resp !== 'continuar') throw new Error('SALTEADO');
         estado.pausa = null;
       }
-      log(`${nombre}${g.espera && bien ? ': ' + textoEnVentana(v, g.espera).slice(0, 60) : ''}`);
+      log(`${nombre}${visto ? ': ' + visto.slice(0, 60) : ''}`);
       await sleep(800);
     }
   }
