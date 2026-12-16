@@ -2076,9 +2076,10 @@ Filas = 362, 323, 20`,
   }
 
   function plantillaCliente() {
-    const tr = Object.keys(estado.config.tramites);
-    return `[Inicio]\nTipo de documento = RUT\nNro Documento = \n\n[Formulario]\nDatos del Beneficiario / Teléfono = \nDatos del Beneficiario / Email = \n`
-      + tr.map((t) => `\n[Formulario ${t}]\n`).join('');
+    return `# El cliente aparece en los trámites que tienen su sección [Formulario …] (o [Valores …]). Para sumarlo a otro\n`
+      + `# trámite agregá, aunque sea vacía, la sección de ese trámite (por ejemplo [Formulario INCH]).\n`
+      + `[Inicio]\nTipo de documento = RUT\nNro Documento = \n\n[Formulario]\nDatos del Beneficiario / Teléfono = \nDatos del Beneficiario / Email = \n`
+      + `\n[Formulario ${estado.tramite}]\n`;
   }
 
   function exportarConfig() {
@@ -2273,6 +2274,30 @@ Filas = 362, 323, 20`,
       </div>`;
   }
 
+  const ordenar = (lista) => [...lista].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+  /** Los trámites que nombra un cliente en sus secciones ([Formulario AANI], [Valores ICAR]…). Vacío = sirve para todos. */
+  function tramitesDelCliente(nombre) {
+    const s = leerIni(estado.config.clientes[nombre]);
+    const ts = Object.keys(estado.config.tramites).map((t) => norm(t));
+    const res = new Set();
+    for (const k of Object.keys(s)) {
+      const m = /^(formulario|valores|tramites?) (.+)$/.exec(k);
+      if (m && ts.includes(m[2])) res.add(m[2]);
+    }
+    for (const [k, v] of s.cliente || []) if (/^tramites?$/.test(etiq(k))) v.split(',').forEach((t) => t.trim() && res.add(norm(t)));
+    return res;
+  }
+
+  /** Clientes para el trámite elegido, en orden alfabético: los que lo nombran y los que no nombran ninguno. */
+  function clientesDelTramite(tramite) {
+    const t = norm(tramite);
+    return ordenar(Object.keys(estado.config.clientes).filter((c) => {
+      const ts = tramitesDelCliente(c);
+      return !ts.size || ts.has(t);
+    }));
+  }
+
   function render() {
     if (!raiz) return;
     const pan = raiz.getElementById('pan');
@@ -2301,17 +2326,20 @@ Filas = 362, 323, 20`,
           ? (i === estado.actual ? (estado.pausa ? 'Esperando' : 'Trabajando…') : '—') : f.estado === 'revisar' ? 'Revisar' : 'Error'}
           ${f.producto ? `<div class="det">${esc(f.producto)}</div>` : ''}${f.detalle ? `<div class="det">${esc(f.detalle)}</div>` : ''}</td>
       </tr>`).join('');
-    const opts = (obj, sel) => Object.keys(obj).map((k) => `<option ${k === sel ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    const opts = (lista, sel) => lista.map((k) => `<option ${k === sel ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    const tramitesOrd = ordenar(Object.keys(cfg.tramites));
+    const clientesVer = clientesDelTramite(estado.tramite);
+    if (!estado.corriendo && clientesVer.length && !clientesVer.includes(estado.cliente)) { estado.cliente = clientesVer[0]; guardar(); }
     const optsEditar = `<option value="comun" ${editando === 'comun' ? 'selected' : ''}>Común (despachante)</option>`
-      + Object.keys(cfg.clientes).map((k) => `<option value="c:${esc(k)}" ${editando === 'c:' + k ? 'selected' : ''}>Cliente: ${esc(k)}</option>`).join('')
-      + Object.keys(cfg.tramites).map((k) => `<option value="t:${esc(k)}" ${editando === 't:' + k ? 'selected' : ''}>Trámite: ${esc(k)}</option>`).join('');
+      + ordenar(Object.keys(cfg.clientes)).map((k) => `<option value="c:${esc(k)}" ${editando === 'c:' + k ? 'selected' : ''}>Cliente: ${esc(k)}</option>`).join('')
+      + tramitesOrd.map((k) => `<option value="t:${esc(k)}" ${editando === 't:' + k ? 'selected' : ''}>Trámite: ${esc(k)}</option>`).join('');
     pan.innerHTML = `
       <div class="panel">
         <div class="cab"><span>VUCE · trámites</span><button id="cerrarPanel" title="Ocultar">×</button></div>
         <div class="cuerpo">
           <div class="fila">
-            <label>Trámite <select id="sTramite" ${dis}>${opts(cfg.tramites, estado.tramite)}</select></label>
-            <label>Cliente <select id="sCliente" ${dis}>${opts(cfg.clientes, estado.cliente)}</select></label>
+            <label>Trámite <select id="sTramite" ${dis}>${opts(tramitesOrd, estado.tramite)}</select></label>
+            <label>Cliente <select id="sCliente" ${dis}>${opts(clientesVer.includes(estado.cliente) || !estado.cliente ? clientesVer : [estado.cliente, ...clientesVer], estado.cliente)}</select></label>
             <button class="b" id="bConfig">${verFijos ? 'Cerrar configuración' : 'Configurar'}</button>
           </div>
           ${verFijos ? `<div class="conf">

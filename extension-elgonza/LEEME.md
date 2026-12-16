@@ -155,6 +155,10 @@ empiezan con `#` son notas.
 - En el cliente, `[Valores ICAR]` son los valores que aparecen ya puestos para las columnas (Frontera = Fray Bentos).
 - Las preguntas largas se pueden escribir solo con el principio (`¿La mercadería ingreso como tránsito = No`).
 
+En el panel, los trámites y los clientes van en orden alfabético, y al elegir un trámite solo aparecen los clientes
+que lo hacen: los que tienen una sección de ese trámite (`[Formulario AANI]`, `[Valores ICAR]`…, aunque esté vacía).
+Un cliente sin ninguna sección de trámite aparece en todos.
+
 Qué gana cuando un campo está en varios lados: trámite < común < cliente < cliente para ese trámite < columna de la tabla.
 
 #### Configuración compartida entre computadoras
