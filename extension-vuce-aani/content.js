@@ -316,11 +316,17 @@ Filas = 362, 323, 20`,
   function empezarLatido(robe) {
     clearInterval(latido);
     latido = setInterval(async () => {
-      if (!robe) {
-        const r = (await chrome.storage.local.get(CLAVE_LOCK))[CLAVE_LOCK];
-        if (r && r.id !== YO && Date.now() - r.t < 6000) { ceder(); return; }
+      try {
+        if (!robe) {
+          const r = (await chrome.storage.local.get(CLAVE_LOCK))[CLAVE_LOCK];
+          if (r && r.id !== YO && Date.now() - r.t < 6000) { ceder(); return; }
+        }
+        await chrome.storage.local.set({ [CLAVE_LOCK]: { id: YO, t: Date.now() } });
+      } catch (e) {
+        // la extensión se actualizó o recargó: esta copia vieja de la página ya no sirve
+        clearInterval(latido); latido = null;
+        detener = true;
       }
-      chrome.storage.local.set({ [CLAVE_LOCK]: { id: YO, t: Date.now() } });
     }, 2000);
   }
 
