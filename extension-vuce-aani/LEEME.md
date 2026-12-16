@@ -10,7 +10,7 @@ baja una planilla:
 La columna Observación solo se llena cuando algo no salió bien. Viene configurada con los trámites **AANI**
 (DGSA · Certificado provisorio para importación de alimento para animales), **INCH** (CJPPU · Pago de tasa
 instrumental médica) e **ICAR** (MGAP · Comité de importaciones), y los clientes EQ-INTERNACIONAL, BADESUR, OSAN,
-FRIGORIFICO LAS PIEDRAS y los de instrumental médico.
+FRIGORIFICO LAS PIEDRAS (BRASIL y PARAGUAY) y los de instrumental médico.
 
 ## Instalar (una sola vez)
 
@@ -66,7 +66,8 @@ borrador (Mega System). Cada borrador es una operación:
 ### ICAR: cliente y frontera
 
 Con el trámite **ICAR** elegido no hay tabla: se elige el **Cliente**, se escribe la **Frontera** (OSAN trae
-Fray Bentos ya puesta) y **Agregar a la lista**. Cada una es una operación. Al ejecutar:
+Fray Bentos ya puesta) y **Agregar a la lista**. Frigorífico Las Piedras está dos veces, **BRASIL** (Chuy, 8 productos)
+y **PARAGUAY** (Paysandú, producto 7170), con sus propios datos, productos y el depósito 379. Cada una es una operación. Al ejecutar:
 
 - En *Inicio Operación* elige MGAP → ICAR Comité de importaciones y CONFIRMA; en *Trámites pendientes* ejecuta la
   línea **COMI**.

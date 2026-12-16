@@ -106,19 +106,88 @@ Nro Documento = 211565160018
 
 [Valores ICAR]
 Frontera = Fray Bentos`,
-    'FRIGORIFICO LAS PIEDRAS': `# Falta el RUT: ponelo en "Nro Documento" y Guardar.
+    'FRIGORIFICO LAS PIEDRAS BRASIL': `# Carne desde Brasil. Para Paraguay está FRIGORIFICO LAS PIEDRAS PARAGUAY (mismo RUT).
+# [Formulario ICAR] y las [Grilla …] de acá reemplazan a las del trámite ICAR para este cliente.
+# Productos: "Fila = registro ; dirección del establecimiento".
 [Inicio]
 Tipo de documento = RUT
-Nro Documento = 
+Nro Documento = 210745160018
 
 [Valores ICAR]
-Frontera = `,
+Frontera = Chuy
+
+[Formulario ICAR]
+Datos del importador / Teléfono = 23672020
+Datos del importador / E-Mail = MBRITOS@FLP.UY
+País de origen = BRASIL
+Especie = Bovina
+Cantidad total en Kg. = 28000
+Autoridad sanitaria oficial emisora = Brasil-MAPA
+Detalle del proceso = INGRESAN LOS ANIMALES A PLANTA, SE SACRIFICAN, SE REALIZAN LOS PROCESOS DE PRODUCCION Y DE DESOSADO PARA LUEGO SER ENFRIADOS
+
+[Grilla Datos de la mercadería]
+Campos = N° de registro de producto ; Dirección Establecimiento
+Espera = Denominación
+Tipo de envase = Caja de cartón
+Fila = M1523 ; Rod Assis Chateaubriand, km 476 - Zona Rural CEP: 19.200-000 Pirapozinho-SP-BRASIL
+Fila = M1521 ; Rodovia MT 247 S/N km 06 - Zona Rural CEP: 78.390-000 Barra do Bugres - MT - Brasil
+Fila = M1525 ; Rodovia MS 080 S/N, km 71 Bairro Periférico CEP: 79450-000 Rochedo - MS - Brasil
+Fila = 3699 ; Rua Onofre Gonçalves Lopes S/N Bairro Umburacá – Cep: 79750-000. Nova Andradina-MS
+Fila = 3729 ; BR-392 s/n, Santa Maria - RS, 97070-160, Brasil
+Fila = 3836 ; ROD BR 010, S/N, KM 260 - LAGOA CERCADA
+Fila = 11403 ; ROD RO 135, KM 06, SN, SALA 02 SETOR 06 LOTE 210-B ZONA RURAL - JI-PARANA - RONDONIA - CEP 76.900-970
+Fila = 11534 ; RODOVIA BR 16, KM 1025 SN, SETOR INDUSTRIAL - MATUPÁ - MATO GROSSO
+
+[Grilla Establecimientos en UY]
+Campos = N° Deposito habilitado
+Espera = Deposito habilitado
+Filas = 379`,
+    'FRIGORIFICO LAS PIEDRAS PARAGUAY': `# Carne desde Paraguay. Para Brasil está FRIGORIFICO LAS PIEDRAS BRASIL (mismo RUT).
+# [Formulario ICAR] y las [Grilla …] de acá reemplazan a las del trámite ICAR para este cliente.
+# Productos: "Fila = registro ; dirección del establecimiento".
+[Inicio]
+Tipo de documento = RUT
+Nro Documento = 210745160018
+
+[Valores ICAR]
+Frontera = Paysandú
+
+[Formulario ICAR]
+Datos del importador / Teléfono = 23672020
+Datos del importador / E-Mail = MBRITOS@FLP.UY
+País de origen = PARAGUAY
+Especie = Bovina
+Cantidad total en Kg. = 28000
+Autoridad sanitaria oficial emisora = Paraguay-SENACSA
+Detalle del proceso = INGRESAN LOS ANIMALES A PLANTA, SE SACRIFICAN, SE REALIZAN LOS PROCESOS DE PRODUCCION Y DE DESOSADO PARA LUEGO SER ENFRIADOS
+
+[Grilla Datos de la mercadería]
+Campos = N° de registro de producto ; Dirección Establecimiento
+Espera = Denominación
+Tipo de envase = Bolsa de polietileno
+Fila = 7170 ; RUTA 9 "CARLOS ANTONIO LOPEZ" KM 26.5 1331 Villa Hayes
+
+[Grilla Establecimientos en UY]
+Campos = N° Deposito habilitado
+Espera = Deposito habilitado
+Filas = 379`,
     'TRESUL': `[Inicio]
 Tipo de documento = RUT
 Nro Documento = 211423960014
 
 [Formulario INCH]
 Nº de registro de empresa CJPPU = 3063`,
+  };
+
+  /** Textos de fábrica de versiones anteriores, para actualizarlos si el usuario no los cambió. */
+  const FABRICA_ANTERIOR = {
+    'FRIGORIFICO LAS PIEDRAS': [`# Falta el RUT: ponelo en "Nro Documento" y Guardar.
+[Inicio]
+Tipo de documento = RUT
+Nro Documento = 
+
+[Valores ICAR]
+Frontera = `],
   };
 
   const TRAMITES_POR_DEFECTO = {
@@ -282,11 +351,16 @@ Filas = 362, 323, 20`,
       estado.config = { comun: COMUN_POR_DEFECTO, clientes: { ...CLIENTES_POR_DEFECTO }, tramites: { ...TRAMITES_POR_DEFECTO } };
     }
     delete estado.fijos;
+    // clientes de fábrica que cambiaron: si el guardado es igual al de fábrica anterior (no lo tocó nadie), se actualiza
+    for (const [k, viejos] of Object.entries(FABRICA_ANTERIOR)) {
+      if (!viejos.includes(estado.config.clientes[k])) continue;
+      if (CLIENTES_POR_DEFECTO[k]) { estado.config.clientes[k] = CLIENTES_POR_DEFECTO[k]; marcarCambio('c:' + k); } else { delete estado.config.clientes[k]; marcarCambio('c:' + k, true); }
+    }
     // clientes y trámites de fábrica nuevos (los que el usuario borró no vuelven)
     const vistos = estado.config.vistos || (estado.config.vistos = [...Object.keys(estado.config.clientes).map((k) => 'c:' + k),
       ...Object.keys(estado.config.tramites).map((k) => 't:' + k)]);
     for (const [k, v] of Object.entries(CLIENTES_POR_DEFECTO)) {
-      if (!vistos.includes('c:' + k)) { vistos.push('c:' + k); if (!buscarNombre(estado.config.clientes, k)) estado.config.clientes[k] = v; }
+      if (!vistos.includes('c:' + k)) { vistos.push('c:' + k); if (!Object.keys(estado.config.clientes).some((c) => norm(c) === norm(k))) estado.config.clientes[k] = v; }
     }
     for (const [k, v] of Object.entries(TRAMITES_POR_DEFECTO)) {
       if (!vistos.includes('t:' + k)) { vistos.push('t:' + k); if (estado.config.tramites[k] == null) estado.config.tramites[k] = v; }
@@ -2030,6 +2104,11 @@ Filas = 362, 323, 20`,
     Object.keys(j.clientes).forEach((k) => marcarCambio('c:' + k));
     Object.keys(j.tramites).forEach((k) => marcarCambio('t:' + k));
     sincronizar(true);
+    // clientes de fábrica que cambiaron: si el guardado es igual al de fábrica anterior (no lo tocó nadie), se actualiza
+    for (const [k, viejos] of Object.entries(FABRICA_ANTERIOR)) {
+      if (!viejos.includes(estado.config.clientes[k])) continue;
+      if (CLIENTES_POR_DEFECTO[k]) { estado.config.clientes[k] = CLIENTES_POR_DEFECTO[k]; marcarCambio('c:' + k); } else { delete estado.config.clientes[k]; marcarCambio('c:' + k, true); }
+    }
     if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
     if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
     editando = 'comun';
@@ -2130,7 +2209,12 @@ Filas = 362, 323, 20`,
         await w.close();
       }
       estado.config = unida;
-      if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
+      // clientes de fábrica que cambiaron: si el guardado es igual al de fábrica anterior (no lo tocó nadie), se actualiza
+    for (const [k, viejos] of Object.entries(FABRICA_ANTERIOR)) {
+      if (!viejos.includes(estado.config.clientes[k])) continue;
+      if (CLIENTES_POR_DEFECTO[k]) { estado.config.clientes[k] = CLIENTES_POR_DEFECTO[k]; marcarCambio('c:' + k); } else { delete estado.config.clientes[k]; marcarCambio('c:' + k, true); }
+    }
+    if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
       if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
       if (huella(unida) !== antes) log(`Configuración actualizada desde ${archivoCompartido.name}.`);
       compartido = { estado: 'ok', nombre: archivoCompartido.name, hora: new Date().toLocaleTimeString('es-UY', { hour12: false }), error: '' };
