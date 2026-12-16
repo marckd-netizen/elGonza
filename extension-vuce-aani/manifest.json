@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "elGonza · VUCE trámites",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "description": "Carga trámites en VUCE (AANI y los que se configuren) desde una tabla, con datos precargados por cliente, y devuelve una planilla con el número de operación y el producto de cada uno.",
   "permissions": [
     "storage",

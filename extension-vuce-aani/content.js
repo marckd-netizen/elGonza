@@ -1015,7 +1015,25 @@ Filas = 362, 323, 20`,
     if (!f.operacion) { const op = numeroOperacion(); if (op) f.operacion = op; }
     const d = defTramite(tramiteDe(f));
     const m = await esperar(() => menuTramite(d.linea), 30000, `el "…" de la línea ${d.linea}`);
-    clic(m);
+    // el panel tapa la columna del "(...)": lo achico mientras tanto, y paso el mouse por la fila como una persona
+    achicado = true; render();
+    try {
+      const fila = m.closest('tr') || m.parentElement;
+      try { fila.scrollIntoView({ block: 'center' }); } catch (e) { /* nada */ }
+      await sleep(600);
+      const win = m.ownerDocument.defaultView;
+      for (const t of ['mouseover', 'mouseenter', 'mousemove']) fila.dispatchEvent(new win.MouseEvent(t, { bubbles: t !== 'mouseenter', view: win }));
+      await sleep(300);
+      clic(m);
+      await sleep(500);
+      await ejecutarDelMenu(d);
+    } finally {
+      achicado = false; render();
+    }
+    await esperar(enFormulario, 60000, `el formulario de ${d.nombre}`);
+  }
+
+  async function ejecutarDelMenu(d) {
     const ej = await esperar(() => buscarTexto('Ejecutar')[0], 10000, 'la opción "Ejecutar"');
     const link = ej.closest('a');
     if (link) link.removeAttribute('target'); // que abra en esta misma pestaña
@@ -1040,8 +1058,13 @@ Filas = 362, 323, 20`,
           sc.remove();
         }
       }
+      // a veces VUCE sigue recién cuando se mueve la página
+      for (let i = 0; i < 6 && !avanzo(); i++) {
+        window.scrollBy(0, i % 2 ? -120 : 120);
+        window.dispatchEvent(new Event('scroll'));
+        await sleep(1500);
+      }
     }
-    await esperar(enFormulario, 60000, `el formulario de ${d.nombre}`);
   }
 
   /**
@@ -1873,6 +1896,7 @@ Filas = 362, 323, 20`,
   let panelHost = null;
   let raiz = null;
   let abierto = false;
+  let achicado = false; // panel escondido un momento para no tapar VUCE
   let verFijos = false;
   let simples = {}; // lo escrito en la carga simple, por columna
 
@@ -2148,7 +2172,7 @@ Filas = 362, 323, 20`,
     if (!raiz) return;
     const pan = raiz.getElementById('pan');
     if (estado.corriendo || estado.pausa) abierto = true;
-    if (!abierto) { pan.innerHTML = ''; return; }
+    if (!abierto || achicado) { pan.innerHTML = ''; return; }
     // no pisar lo que el usuario está escribiendo
     const act = raiz.activeElement;
     if (act && (act.tagName === 'TEXTAREA' || (act.dataset && act.dataset.col)) && !estado.corriendo) return;
