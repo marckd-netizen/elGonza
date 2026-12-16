@@ -433,8 +433,15 @@ Filas = 362, 323, 20`,
   function clic(el) {
     try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* nada */ }
     const win = el.ownerDocument.defaultView;
-    const op = { bubbles: true, cancelable: true, view: win };
-    el.dispatchEvent(new win.MouseEvent('mousedown', op));
+    const r = el.getBoundingClientRect();
+    const op = { bubbles: true, cancelable: true, composed: true, view: win, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 };
+    const pt = { ...op, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    const P = win.PointerEvent || win.MouseEvent;
+    el.dispatchEvent(new P('pointerover', pt));
+    el.dispatchEvent(new win.MouseEvent('mouseover', op));
+    el.dispatchEvent(new P('pointerdown', { ...pt, buttons: 1 }));
+    el.dispatchEvent(new win.MouseEvent('mousedown', { ...op, buttons: 1 }));
+    el.dispatchEvent(new P('pointerup', pt));
     el.dispatchEvent(new win.MouseEvent('mouseup', op));
     if (typeof el.click === 'function') el.click();
     else el.dispatchEvent(new win.MouseEvent('click', op));
@@ -1058,11 +1065,18 @@ Filas = 362, 323, 20`,
         }
       }
       // a veces VUCE sigue recién cuando se mueve la página
-      for (let i = 0; i < 6 && !avanzo(); i++) {
+      for (let i = 0; i < 4 && !avanzo(); i++) {
         window.scrollBy(0, i % 2 ? -120 : 120);
         window.dispatchEvent(new Event('scroll'));
         await sleep(1500);
       }
+    }
+    if (!avanzo()) {
+      // último recurso: que lo apriete una persona; la extensión sigue sola cuando aparece el formulario
+      estado.aviso = `VUCE no reacciona a mi clic: apretá vos (...) → Ejecutar en la línea ${d.linea}. Sigo yo cuando se abra el formulario (en esta pestaña o en otra).`;
+      log(estado.aviso);
+      achicado = false; render();
+      try { await esperar(avanzo, 300000, 'que se abra el formulario'); } finally { estado.aviso = ''; await guardar(); render(); }
     }
   }
 
@@ -1816,6 +1830,7 @@ Filas = 362, 323, 20`,
 
   /** Al cargar la página: si había un proceso en marcha, seguirlo. */
   async function reanudar() {
+    estado.aviso = '';
     if (!estado.corriendo) return;
     const f = estado.filas[estado.actual];
     if (f && f.estado === 'pendiente' && estado.paso === 'datos_operacion' && !enInicioOperacion()) estado.paso = 'inicio';
@@ -2242,6 +2257,7 @@ Filas = 362, 323, 20`,
           </div>`}
           ${estado.filas.length ? `<table><tr><th>#</th><th>Trámite</th><th>Datos</th><th>Operación</th></tr>${filas}</table>
             <div class="nota">${ok} enviada(s) · ${pend} pendiente(s) · ${estado.filas.length} en total</div>` : ''}
+          ${estado.aviso ? `<div class="pausa">${esc(estado.aviso)}</div>` : ''}
           ${estado.pausa ? `<div class="pausa">${esc(estado.pausa)}
             <div class="fila"><button class="b p" id="bSeguir">Continuar (ENVIAR)</button>
             <button class="b" id="bSaltear">Saltear esta</button></div></div>` : ''}
