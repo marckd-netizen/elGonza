@@ -69,6 +69,125 @@ Nro Documento = 214771440017
 
 [Formulario INCH]
 Nº de registro de empresa CJPPU = 5622`,
+    'CLAY': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 210247330019
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 5923`,
+    'GLOBAL MED': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 218906140019
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 7989`,
+    'KEY MEDICAL': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 214804920012
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 5684`,
+    'NELSON ARCOS': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 210969130015
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 70`,
+    'SUAL': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 211444010015
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 6651`,
+    'OSAN': `# [Valores ICAR]: lo que aparece ya puesto al agregar un ICAR de este cliente (se puede cambiar cada vez).
+[Inicio]
+Tipo de documento = RUT
+Nro Documento = 211565160018
+
+[Valores ICAR]
+Frontera = Fray Bentos`,
+    'FRIGORIFICO LAS PIEDRAS BRASIL': `# Carne desde Brasil. Para Paraguay está FRIGORIFICO LAS PIEDRAS PARAGUAY (mismo RUT).
+# [Formulario ICAR] y las [Grilla …] de acá reemplazan a las del trámite ICAR para este cliente.
+# Productos: "Fila = registro ; dirección del establecimiento".
+[Inicio]
+Tipo de documento = RUT
+Nro Documento = 210745160018
+
+[Valores ICAR]
+Frontera = Chuy
+
+[Formulario ICAR]
+Datos del importador / Teléfono = 23672020
+Datos del importador / E-Mail = MBRITOS@FLP.UY
+País de origen = BRASIL
+Especie = Bovina
+Cantidad total en Kg. = 28000
+Autoridad sanitaria oficial emisora = Brasil-MAPA
+Detalle del proceso = INGRESAN LOS ANIMALES A PLANTA, SE SACRIFICAN, SE REALIZAN LOS PROCESOS DE PRODUCCION Y DE DESOSADO PARA LUEGO SER ENFRIADOS
+
+[Grilla Datos de la mercadería]
+Campos = N° de registro de producto ; Dirección Establecimiento
+Espera = Denominación
+Tipo de envase = Caja de cartón
+Fila = M1523 ; Rod Assis Chateaubriand, km 476 - Zona Rural CEP: 19.200-000 Pirapozinho-SP-BRASIL
+Fila = M1521 ; Rodovia MT 247 S/N km 06 - Zona Rural CEP: 78.390-000 Barra do Bugres - MT - Brasil
+Fila = M1525 ; Rodovia MS 080 S/N, km 71 Bairro Periférico CEP: 79450-000 Rochedo - MS - Brasil
+Fila = 3699 ; Rua Onofre Gonçalves Lopes S/N Bairro Umburacá – Cep: 79750-000. Nova Andradina-MS
+Fila = 3729 ; BR-392 s/n, Santa Maria - RS, 97070-160, Brasil
+Fila = 3836 ; ROD BR 010, S/N, KM 260 - LAGOA CERCADA
+Fila = 11403 ; ROD RO 135, KM 06, SN, SALA 02 SETOR 06 LOTE 210-B ZONA RURAL - JI-PARANA - RONDONIA - CEP 76.900-970
+Fila = 11534 ; RODOVIA BR 16, KM 1025 SN, SETOR INDUSTRIAL - MATUPÁ - MATO GROSSO
+
+[Grilla Establecimientos en UY]
+Campos = N° Deposito habilitado
+Espera = Deposito habilitado
+Filas = 379`,
+    'FRIGORIFICO LAS PIEDRAS PARAGUAY': `# Carne desde Paraguay. Para Brasil está FRIGORIFICO LAS PIEDRAS BRASIL (mismo RUT).
+# [Formulario ICAR] y las [Grilla …] de acá reemplazan a las del trámite ICAR para este cliente.
+# Productos: "Fila = registro ; dirección del establecimiento".
+[Inicio]
+Tipo de documento = RUT
+Nro Documento = 210745160018
+
+[Valores ICAR]
+Frontera = Paysandú
+
+[Formulario ICAR]
+Datos del importador / Teléfono = 23672020
+Datos del importador / E-Mail = MBRITOS@FLP.UY
+País de origen = PARAGUAY
+Especie = Bovina
+Cantidad total en Kg. = 28000
+Autoridad sanitaria oficial emisora = Paraguay-SENACSA
+Detalle del proceso = INGRESAN LOS ANIMALES A PLANTA, SE SACRIFICAN, SE REALIZAN LOS PROCESOS DE PRODUCCION Y DE DESOSADO PARA LUEGO SER ENFRIADOS
+
+[Grilla Datos de la mercadería]
+Campos = N° de registro de producto ; Dirección Establecimiento
+Espera = Denominación
+Tipo de envase = Bolsa de polietileno
+Fila = 7170 ; RUTA 9 "CARLOS ANTONIO LOPEZ" KM 26.5 1331 Villa Hayes
+
+[Grilla Establecimientos en UY]
+Campos = N° Deposito habilitado
+Espera = Deposito habilitado
+Filas = 379`,
+    'TRESUL': `[Inicio]
+Tipo de documento = RUT
+Nro Documento = 211423960014
+
+[Formulario INCH]
+Nº de registro de empresa CJPPU = 3063`,
+  };
+
+  /** Textos de fábrica de versiones anteriores, para actualizarlos si el usuario no los cambió. */
+  const FABRICA_ANTERIOR = {
+    'FRIGORIFICO LAS PIEDRAS': [`# Falta el RUT: ponelo en "Nro Documento" y Guardar.
+[Inicio]
+Tipo de documento = RUT
+Nro Documento = 
+
+[Valores ICAR]
+Frontera = `],
   };
 
   const TRAMITES_POR_DEFECTO = {
@@ -138,6 +257,61 @@ Tipo de insumo = Importación instrumental médico
 UNIDAD = UNIDAD (C/U)
 KILOGRAMO = KIEI
 KILOGRAMOS = KIEI`,
+    ICAR: `# Comité de importaciones (MGAP): al confirmar se crean varias líneas; se ejecuta la de COMI.
+# [Opciones] Entrada = simple: se elige el cliente y la frontera en el panel, sin tabla.
+# [Columnas] Frontera = @frontera: no es un campo, se usa en la grilla "Punto de ingreso al país".
+# [Grilla <título>]: la tabla con "+ Agregar". Campos = los campos de la ventana que cambian por fila;
+#   Filas = un valor por fila (separados por coma); Espera = lo que VUCE completa solo con el primer campo;
+#   las demás líneas van iguales en todas las filas. Un cliente puede tener su propia [Grilla …] y reemplaza esta.
+# Las preguntas largas se pueden escribir solo con el principio.
+[Inicio]
+Código de régimen = Registro/Especiales
+Entidad = MGAP
+Trámite = ICAR
+
+[Opciones]
+Entrada = simple
+Línea = COMI
+Formulario = País de origen
+
+[Columnas]
+Frontera = @frontera
+
+[Formulario]
+Datos del importador / Teléfono = 29155646
+Datos del importador / E-Mail = import@michelini.com.uy
+Datos del importador / RUT Despachante = 217901210010
+Datos del importador / Razón Social despachante = MICHELINI Y GAMBAROTTA SRL
+¿Usted quiere gestionar un NEGATIVO? = No
+Realizara importación de huevos? = No
+Realizara importación de productos apícolas? = No
+Solicitara importación de productos sin requisito de registro? = No
+Solicita importación de muestras? = No
+País de origen = ARGENTINA
+Especie = Aves
+Cantidad total en Kg. = 28000
+Autoridad sanitaria oficial emisora = Argentina-SENASA
+Detalle del proceso = La carne de pollo se coloca en la mezcladora junto a especias y aditivos, la mezcla obtenida pasa a la linea de produccion continua para su formado, empanado y prefritafo durante un minuto a 180°c, luego se coloca en el tunel de congelado, los productos no estan aptos para su consumo inmediato.
+Medio de transporte = Terrestre
+Destino final (uso del producto) = Venta directa al consumidor
+¿La mercadería ingreso como tránsito = No
+La mercadería va a deposito de frío = Sí
+
+[Grilla Datos de la mercadería]
+Campos = N° de registro de producto
+Espera = Denominación
+Filas = M13, M14, M6, 3563, M1, M5, M1875, m53
+Dirección Establecimiento = GUANAHANI 3449
+Tipo de envase = Caja de cartón
+
+[Grilla Punto de ingreso al país]
+Campos = Punto de ingreso al país
+Filas = @frontera
+
+[Grilla Establecimientos en UY]
+Campos = N° Deposito habilitado
+Espera = Deposito habilitado
+Filas = 362, 323, 20`,
   };
 
   // Las dos combinaciones de ingreso. Se prueban los textos en orden contra las opciones de la lista.
@@ -164,9 +338,12 @@ KILOGRAMOS = KIEI`,
   };
   let detener = false;
   let ejecutando = false;
+  let saliendo = false; // la página se está yendo (navegación)
+  window.addEventListener('beforeunload', () => { saliendo = true; });
+  let cedido = false; // otra pestaña siguió con el trabajo: esta no toca más el estado
   let respuestaPausa = null;
 
-  const guardar = () => chrome.storage.local.set({ [CLAVE]: estado });
+  const guardar = () => (cedido ? Promise.resolve() : chrome.storage.local.set({ [CLAVE]: estado }));
   const cargar = async () => {
     const r = await chrome.storage.local.get(CLAVE);
     if (r[CLAVE]) estado = Object.assign(estado, r[CLAVE]);
@@ -174,11 +351,16 @@ KILOGRAMOS = KIEI`,
       estado.config = { comun: COMUN_POR_DEFECTO, clientes: { ...CLIENTES_POR_DEFECTO }, tramites: { ...TRAMITES_POR_DEFECTO } };
     }
     delete estado.fijos;
+    // clientes de fábrica que cambiaron: si el guardado es igual al de fábrica anterior (no lo tocó nadie), se actualiza
+    for (const [k, viejos] of Object.entries(FABRICA_ANTERIOR)) {
+      if (!viejos.includes(estado.config.clientes[k])) continue;
+      if (CLIENTES_POR_DEFECTO[k]) { estado.config.clientes[k] = CLIENTES_POR_DEFECTO[k]; marcarCambio('c:' + k); } else { delete estado.config.clientes[k]; marcarCambio('c:' + k, true); }
+    }
     // clientes y trámites de fábrica nuevos (los que el usuario borró no vuelven)
     const vistos = estado.config.vistos || (estado.config.vistos = [...Object.keys(estado.config.clientes).map((k) => 'c:' + k),
       ...Object.keys(estado.config.tramites).map((k) => 't:' + k)]);
     for (const [k, v] of Object.entries(CLIENTES_POR_DEFECTO)) {
-      if (!vistos.includes('c:' + k)) { vistos.push('c:' + k); if (!buscarNombre(estado.config.clientes, k)) estado.config.clientes[k] = v; }
+      if (!vistos.includes('c:' + k)) { vistos.push('c:' + k); if (!Object.keys(estado.config.clientes).some((c) => norm(c) === norm(k))) estado.config.clientes[k] = v; }
     }
     for (const [k, v] of Object.entries(TRAMITES_POR_DEFECTO)) {
       if (!vistos.includes('t:' + k)) { vistos.push('t:' + k); if (estado.config.tramites[k] == null) estado.config.tramites[k] = v; }
@@ -204,8 +386,40 @@ KILOGRAMOS = KIEI`,
 
   // Un solo "trabajador" a la vez, aunque haya varias pestañas de VUCE abiertas.
   let latido = null;
-  async function tomarLock(esperarMs) {
+  /** Late cada 2 s. Si otra pestaña se quedó con el trabajo (el formulario se abrió allá), esta se retira. */
+  function empezarLatido(robe) {
+    clearInterval(latido);
+    latido = setInterval(async () => {
+      try {
+        if (!robe) {
+          const r = (await chrome.storage.local.get(CLAVE_LOCK))[CLAVE_LOCK];
+          if (r && r.id !== YO && Date.now() - r.t < 6000) { ceder(); return; }
+        }
+        await chrome.storage.local.set({ [CLAVE_LOCK]: { id: YO, t: Date.now() } });
+      } catch (e) {
+        // la extensión se actualizó o recargó: esta copia vieja de la página ya no sirve
+        clearInterval(latido); latido = null;
+        detener = true;
+      }
+    }, 2000);
+  }
+
+  function ceder() {
+    clearInterval(latido); latido = null;
+    cedido = true;
+    detener = true;
+    estado.log.push(`${new Date().toLocaleTimeString('es-UY', { hour12: false })}  El formulario se abrió en otra pestaña: sigo allá.`);
+    render();
+  }
+
+  /** `robar`: esta pestaña tiene el formulario abierto y se queda con el trabajo aunque otra lo tenga. */
+  async function tomarLock(esperarMs, robar) {
     const fin = Date.now() + esperarMs;
+    if (robar) {
+      await chrome.storage.local.set({ [CLAVE_LOCK]: { id: YO, t: Date.now() } });
+      empezarLatido(true);
+      return true;
+    }
     for (;;) {
       const r = (await chrome.storage.local.get(CLAVE_LOCK))[CLAVE_LOCK];
       if (!r || r.id === YO || Date.now() - r.t > 6000) {
@@ -213,8 +427,7 @@ KILOGRAMOS = KIEI`,
         await sleep(300);
         const r2 = (await chrome.storage.local.get(CLAVE_LOCK))[CLAVE_LOCK];
         if (r2 && r2.id === YO) {
-          clearInterval(latido);
-          latido = setInterval(() => chrome.storage.local.set({ [CLAVE_LOCK]: { id: YO, t: Date.now() } }), 2000);
+          empezarLatido(false);
           return true;
         }
       }
@@ -294,8 +507,15 @@ KILOGRAMOS = KIEI`,
   function clic(el) {
     try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* nada */ }
     const win = el.ownerDocument.defaultView;
-    const op = { bubbles: true, cancelable: true, view: win };
-    el.dispatchEvent(new win.MouseEvent('mousedown', op));
+    const r = el.getBoundingClientRect();
+    const op = { bubbles: true, cancelable: true, composed: true, view: win, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 };
+    const pt = { ...op, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    const P = win.PointerEvent || win.MouseEvent;
+    el.dispatchEvent(new P('pointerover', pt));
+    el.dispatchEvent(new win.MouseEvent('mouseover', op));
+    el.dispatchEvent(new P('pointerdown', { ...pt, buttons: 1 }));
+    el.dispatchEvent(new win.MouseEvent('mousedown', { ...op, buttons: 1 }));
+    el.dispatchEvent(new P('pointerup', pt));
     el.dispatchEvent(new win.MouseEvent('mouseup', op));
     if (typeof el.click === 'function') el.click();
     else el.dispatchEvent(new win.MouseEvent('click', op));
@@ -318,7 +538,7 @@ KILOGRAMOS = KIEI`,
     const n = norm(nombre);
     for (const doc of documentos()) {
       const cands = [...doc.querySelectorAll('legend, h1, h2, h3, h4, h5, span, div, td, a, label')]
-        .filter((el) => norm(textoDe(el)).replace(/^[▾▼▸►\s]+/, '') === n && visible(el));
+        .filter((el) => norm(textoDe(el)).replace(/^[^a-z0-9¿]+/, '') === n && visible(el));
       for (const el of cands.filter((c) => !cands.some((o) => o !== c && c.contains(o)))) {
         const fs = el.closest('fieldset');
         if (fs) return fs;
@@ -351,7 +571,12 @@ KILOGRAMOS = KIEI`,
     const { sec, campo } = partirClave(clave);
     const raiz = dentro || (sec ? seccion(sec) : null);
     if (sec && !raiz) return null;
-    for (const lab of etiquetas(campo, raiz)) {
+    let labs = etiquetas(campo, raiz);
+    // preguntas largas: alcanza con el principio ("¿La mercadería ingreso como tránsito…")
+    if (!labs.length && etiq(campo).length >= 12) labs = etiquetas(campo, raiz, true);
+    // los títulos de columna de una grilla (ESPECIE, …) van al final
+    labs = labs.filter((l) => l.tagName !== 'TH').concat(labs.filter((l) => l.tagName === 'TH'));
+    for (const lab of labs) {
       const doc = lab.ownerDocument;
       const f = lab.getAttribute && lab.getAttribute('for');
       if (f) {
@@ -365,14 +590,21 @@ KILOGRAMOS = KIEI`,
       const sig = ctrls.find((c) => (lab.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) && visible(c));
       if (sig) return sig;
     }
+    // listas con buscador ("Buscar…"): el select de verdad está oculto debajo
+    for (const lab of labs) {
+      const ctrls = [...(raiz || lab.ownerDocument).querySelectorAll('select')];
+      const sig = ctrls.find((c) => (lab.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) && c.parentElement && visible(c.parentElement));
+      if (sig) return sig;
+    }
     return null;
   }
 
   /** Texto de solo lectura que acompaña a una etiqueta (p. ej. "Nombre: EQ-INTERNACIONAL LTDA."). */
-  function textoJunto(clave) {
+  function textoJunto(clave, dentro) {
     const { sec, campo } = partirClave(clave);
-    const raiz = sec ? seccion(sec) : null;
-    for (const lab of etiquetas(campo, raiz, true)) {
+    const raiz = dentro || (sec ? seccion(sec) : null);
+    const exactas = etiquetas(campo, raiz);
+    for (const lab of exactas.length ? exactas : etiquetas(campo, raiz, true)) {
       const doc = lab.ownerDocument;
       const tw = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
       tw.currentNode = lab;
@@ -386,6 +618,9 @@ KILOGRAMOS = KIEI`,
         const t = n.textContent.replace(/\s+/g, ' ').trim();
         if (!t || !visible(n.parentElement)) continue;
         if (/[:*]\s*$/.test(t)) return ''; // ya es la etiqueta siguiente
+        // otra etiqueta con el mismo estilo (los ":" los pone el CSS): el dato está vacío
+        const pe = n.parentElement;
+        if (pe && lab.className && pe.tagName === lab.tagName && pe.className === lab.className) return '';
         // texto dentro de otra etiqueta ("Monto CIFF (U$S)" + "*" + ":" en piezas separadas)
         for (let p = n.parentElement, k = 0; p && k < 3; p = p.parentElement, k++) {
           if (p.contains(lab)) break;
@@ -588,6 +823,8 @@ KILOGRAMOS = KIEI`,
       columnas: s.columnas || [],
       formulario: s.formulario || [],
       borrador: norm(opciones.entrada) === 'borrador',
+      simple: norm(opciones.entrada) === 'simple',
+      grillas: Object.keys(s).filter((k) => k.startsWith('grilla ')).map((k) => [k, s[k]]),
       certificado: opciones.certificado || '',
       marca: opciones.formulario || '',
       items: s.items || [],
@@ -674,6 +911,7 @@ KILOGRAMOS = KIEI`,
         if (!r.cliente) faltan.push(`el cliente "${r.clienteTexto}" no está configurado`);
       }
       const d = r.tramite || !r.tramiteTexto ? def(tramiteDe(r)) : base;
+      const porDefecto = valoresCliente(r.cliente || estado.cliente, d.nombre);
       for (const [titulo, v] of crudos) {
         const col = d.columnas.find(([n, campo]) => tituloEs(titulo, n, campo));
         if (!col) { if (String(v).trim()) r.extra[titulo] = String(v).trim(); continue; }
@@ -683,6 +921,7 @@ KILOGRAMOS = KIEI`,
         r.valores[nombre] = RE_NUM.test(txt) && /[.,]/.test(txt) ? numero(txt) : txt;
       }
       for (const [nombre, campo] of d.columnas) {
+        if (!esIngreso(campo) && !String(r.valores[nombre] || '').trim() && porDefecto[norm(nombre)]) r.valores[nombre] = porDefecto[norm(nombre)];
         if (esIngreso(campo) ? !r.ingreso : !String(r.valores[nombre] || '').trim()) {
           faltan.push(esIngreso(campo) ? `${nombre} (Montevideo/Marítimo o Carrasco/Aéreo)` : nombre);
         }
@@ -690,6 +929,15 @@ KILOGRAMOS = KIEI`,
       if (faltan.length) { r.estado = 'error'; r.detalle = 'Falta en la tabla: ' + faltan.join(', '); }
       return r;
     });
+  }
+
+  /** Lo que el cliente trae por defecto para las columnas de un trámite ([Valores ICAR] → {frontera: 'Fray Bentos'}). */
+  function valoresCliente(cliente, tramite) {
+    const res = {};
+    let c = null;
+    try { c = defCliente(cliente); } catch (e) { return res; }
+    for (const [k, v] of [...(c.valores || []), ...(c['valores ' + norm(tramite)] || [])]) res[norm(k)] = v;
+    return res;
   }
 
   function leerPegado(texto) {
@@ -833,7 +1081,8 @@ KILOGRAMOS = KIEI`,
       const fila = el.closest('tr') || el.parentElement && el.parentElement.parentElement;
       if (!fila) continue;
       const ctl = [...fila.querySelectorAll('a, button, img, i, span, div, [role=button]')].filter((e) => visible(e) && !e.contains(el));
-      const puntos = ctl.find((e) => /^(\.{3}|…|•••|⋯|···)$/.test((textoDe(e) || '').trim()))
+      const esPuntos = (e) => /^\(?(\.{3}|…|•••|⋯|···)\)?$/.test((textoDe(e) || '').trim());
+      const puntos = ctl.find((e) => esPuntos(e) && !ctl.some((o) => o !== e && e.contains(o) && esPuntos(o)))
         || ctl.find((e) => /accion|opcion|menu|more|mas/i.test(`${e.title || ''} ${e.getAttribute('aria-label') || ''} ${e.className || ''}`));
       if (puntos) return puntos;
       const ult = ctl.filter((e) => e.matches('a, button, img, [role=button]'));
@@ -847,14 +1096,62 @@ KILOGRAMOS = KIEI`,
     if (!f.operacion) { const op = numeroOperacion(); if (op) f.operacion = op; }
     const d = defTramite(tramiteDe(f));
     const m = await esperar(() => menuTramite(d.linea), 30000, `el "…" de la línea ${d.linea}`);
-    clic(m);
+    // el panel tapa la columna del "(...)": lo achico mientras tanto, y paso el mouse por la fila como una persona
+    achicado = true; render();
+    try {
+      const fila = m.closest('tr') || m.parentElement;
+      try { fila.scrollIntoView({ block: 'center' }); } catch (e) { /* nada */ }
+      await sleep(600);
+      const win = m.ownerDocument.defaultView;
+      for (const t of ['mouseover', 'mouseenter', 'mousemove']) fila.dispatchEvent(new win.MouseEvent(t, { bubbles: t !== 'mouseenter', view: win }));
+      await sleep(300);
+      clic(m);
+      await sleep(500);
+      await ejecutarDelMenu(d);
+    } finally {
+      achicado = false; render();
+    }
+    await esperar(enFormulario, 60000, `el formulario de ${d.nombre}`);
+  }
+
+  async function ejecutarDelMenu(d) {
     const ej = await esperar(() => buscarTexto('Ejecutar')[0], 10000, 'la opción "Ejecutar"');
     const link = ej.closest('a');
     if (link) link.removeAttribute('target'); // que abra en esta misma pestaña
+    // el menú "(...)" de VUCE es una copia: la acción de verdad es una imagen oculta de la fila
+    const conId = ej.closest('[data-k2btools-originalid]');
+    const original = conId ? ej.ownerDocument.getElementById(conId.getAttribute('data-k2btools-originalid')) : null;
     await irAlPaso('formulario');
+    // que VUCE abra el formulario en esta pestaña y no en una ventana nueva (Chrome la bloquearía)
+    for (const doc of documentos()) doc.documentElement.setAttribute('data-elgonza-misma', '1');
     log(`Fila ${estado.actual + 1}: Ejecutar ${d.linea}`);
     clic(link || ej);
-    await esperar(enFormulario, 60000, `el formulario de ${d.nombre}`);
+    const avanzo = () => saliendo || cedido || enFormulario();
+    try { await esperar(avanzo, 8000, 'el formulario'); } catch (e) {
+      if (e.message === 'DETENIDO') throw e;
+      if (original) {
+        log('El menú no respondió: aprieto la acción Ejecutar de la fila directamente');
+        clic(original);
+        try { await esperar(avanzo, 8000, 'el formulario'); } catch (e2) {
+          if (e2.message === 'DETENIDO') throw e2;
+          // última: que la página dispare la acción ella misma
+          ej.ownerDocument.dispatchEvent(new CustomEvent('elgonza-clic', { detail: original.id }));
+        }
+      }
+      // a veces VUCE sigue recién cuando se mueve la página
+      for (let i = 0; i < 4 && !avanzo(); i++) {
+        window.scrollBy(0, i % 2 ? -120 : 120);
+        window.dispatchEvent(new Event('scroll'));
+        await sleep(1500);
+      }
+    }
+    if (!avanzo()) {
+      // último recurso: que lo apriete una persona; la extensión sigue sola cuando aparece el formulario
+      estado.aviso = `VUCE no reacciona a mi clic: apretá vos (...) → Ejecutar en la línea ${d.linea}. Sigo yo cuando se abra el formulario (en esta pestaña o en otra).`;
+      log(estado.aviso);
+      achicado = false; render();
+      try { await esperar(avanzo, 300000, 'que se abra el formulario'); } finally { estado.aviso = ''; await guardar(); render(); }
+    }
   }
 
   /**
@@ -869,7 +1166,7 @@ KILOGRAMOS = KIEI`,
     const propio = c['formulario ' + norm(d.nombre)] || [];
     const columnas = [];
     for (const [nombre, campo] of d.columnas) {
-      if (esIngreso(campo)) continue;
+      if (campo.trim().startsWith('@')) continue; // @ingreso, o un dato que se usa en una grilla (@frontera)
       columnas.push([campo, f.valores[nombre]]);
     }
     const ing = INGRESOS[f.ingreso];
@@ -1184,6 +1481,164 @@ KILOGRAMOS = KIEI`,
     return { producto: f.producto, conProducto: false, noEncontrados };
   }
 
+  // ---------------------------------------------------------------- grillas con "+ Agregar" (ICAR…)
+
+  /**
+   * [Grilla <título>] del trámite (o del cliente, que la reemplaza entera):
+   *   Campos = los campos de la ventana que cambian en cada fila (separados por ;)
+   *   Filas = M13, M14, …   (o una línea "Fila = valor ; valor" por fila). "@columna" = el dato de la tabla.
+   *   Espera = un dato que VUCE completa solo después del primer campo (p. ej. Denominación)
+   *   el resto = valores fijos para todas las filas.
+   */
+  function grillasDe(f, d) {
+    const c = defCliente(clienteDe(f));
+    const variable = (v) => {
+      const t = String(v).trim();
+      if (!t.startsWith('@')) return t;
+      const col = d.columnas.find(([n, campo]) => norm(campo) === norm(t) || norm('@' + n) === norm(t));
+      return col ? String(f.valores[col[0]] || '') : '';
+    };
+    return d.grillas.map(([k, lista]) => {
+      const propia = c[k] || lista;
+      const t = k.replace(/^grilla /, '');
+      const g = { titulo: t.charAt(0).toUpperCase() + t.slice(1), campos: [], filas: [], espera: '', fijos: [] };
+      for (const [kk, v] of propia) {
+        const n = etiq(kk);
+        if (n === 'campos' || n === 'campo') g.campos = v.split(/;|,/).map((x) => x.trim()).filter(Boolean);
+        else if (n === 'filas') g.filas.push(...v.split(',').map((x) => [x.trim()]).filter((x) => x[0]));
+        else if (n === 'fila') g.filas.push(v.split(';').map((x) => x.trim()));
+        else if (n === 'espera') g.espera = v;
+        else g.fijos.push([kk, v]);
+      }
+      g.filas = g.filas.map((fila) => fila.map(variable)).filter((fila) => fila[0]);
+      return g;
+    });
+  }
+
+  /** El título de la grilla y su "+ Agregar" (el primero que viene después del título). */
+  function agregarDe(titulo, campo) {
+    const n = norm(titulo);
+    const nc = campo ? etiq(campo) : '';
+    for (const doc of documentos()) {
+      const cands = [...doc.querySelectorAll('legend, h1, h2, h3, h4, h5, h6, p, span, div, td, a, label, b, strong, font, caption, button')]
+        .filter((el) => !el.closest('.modal, [role=dialog]') || visible(el));
+      const limpio = (el) => norm(el.textContent).replace(/^[^a-z0-9¿]+/, '').replace(/[^a-z0-9?)]+$/, '');
+      const tit = cands.find((el) => limpio(el) === n && visible(el))
+        || cands.find((el) => { const t = limpio(el); return t.includes(n) && t.length <= n.length + 12 && visible(el); })
+        // o por el título de la columna (PUNTO DE INGRESO AL PAÍS, N° DEPOSITO HABILITADO)
+        || (nc && [...doc.querySelectorAll('th')].find((el) => etiq(el.textContent) === nc && visible(el)));
+      if (!tit) continue;
+      const ag = [...doc.querySelectorAll('a, button, span, input[type=button]')].find((el) => /^\+?\s*agregar$/.test(norm(textoDe(el)))
+        && visible(el) && (tit.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && !el.querySelector('a, button'));
+      if (ag) return { tit, ag };
+    }
+    return null;
+  }
+
+  /** ¿La grilla ya tiene una fila con este valor? (texto de celda, valor de un campo u opción elegida) */
+  function filaEnGrilla(titulo, valor, campo) {
+    const g = agregarDe(titulo, campo);
+    if (!g) return false;
+    const entre = (el) => (g.tit.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && (el.compareDocumentPosition(g.ag) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const v = norm(valor);
+    for (const el of g.tit.ownerDocument.querySelectorAll('td, input, select')) {
+      if (!entre(el) || !visible(el)) continue;
+      const t = el.tagName === 'TD' ? (el.querySelector(SEL_CONTROL) ? '' : el.innerText) : valorActual(el);
+      if (norm(t) === v) return true;
+    }
+    return false;
+  }
+
+  /** La ventana abierta que tiene la etiqueta `campo` y un botón Cancelar. */
+  function ventanaCon(campo) {
+    for (const canc of buscarTexto('Cancelar')) {
+      for (let p = canc.parentElement, i = 0; p && i < 12; p = p.parentElement, i++) {
+        if ([...p.querySelectorAll('a, button, input[type=button], input[type=submit]')].some((b) => norm(textoDe(b)) === 'enviar')) break; // ya es la página
+        if (etiquetas(campo, p).length) return p;
+      }
+    }
+    return null;
+  }
+
+  /** El texto que VUCE muestra junto a una etiqueta dentro de una ventana ("Denominación: FORMADOS DE…"). */
+  function textoEnVentana(dentro, etiqueta) {
+    const porDom = textoJunto(etiqueta, dentro);
+    if (porDom) return porDom;
+    const sin = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const t = sin(dentro.innerText || '');
+    const e = sin(etiqueta).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = new RegExp(`(?:^|\\n)[ \\t]*${e}[ \\t]*\\*?[ \\t]*:?[ \\t]*\\n*[ \\t]*([^\\n]*)`, 'i').exec(t);
+    const v = m ? m[1].trim() : '';
+    return /:\s*$/.test(v) ? '' : v;
+  }
+
+  async function cargarGrilla(g, noEncontrados) {
+    for (const fila of g.filas) {
+      if (detener) throw new Error('DETENIDO');
+      const nombre = `${g.titulo} ${fila[0]}`;
+      if (filaEnGrilla(g.titulo, fila[0], g.campos[0])) { log(`${nombre}: ya está.`); continue; }
+      const a = agregarDe(g.titulo, g.campos[0]);
+      if (!a) { noEncontrados.push(`la grilla "${g.titulo}"`); return; }
+      clic(a.ag);
+      let v;
+      try { v = await esperar(() => ventanaCon(g.campos[0]), 20000, `la ventana de ${g.titulo}`); } catch (e) {
+        if (e.message === 'DETENIDO') throw e;
+        noEncontrados.push(`${nombre} (no se abrió la ventana)`); continue;
+      }
+      await sleep(600);
+      // el primer campo solo: VUCE trae los datos con él
+      const primero = await completarLista([[g.campos[0], fila[0]]], v);
+      let bien = !primero.length;
+      if (bien && g.espera) {
+        try { await esperar(() => textoEnVentana(v, g.espera), 8000, g.espera); } catch (e) {
+          if (e.message === 'DETENIDO') throw e;
+          const c = control(g.campos[0], v);
+          const sug = c && sugerencia(c, fila[0]);
+          if (sug) clic(sug);
+          else if (c) { c.focus(); tecla(c, 'Tab', 9); disparar(c, 'change', 'blur', 'focusout'); }
+          try { await esperar(() => textoEnVentana(v, g.espera), 8000, g.espera); } catch (e2) {
+            if (e2.message === 'DETENIDO') throw e2;
+            log(`${nombre}: no vi "${g.espera}" en la ventana; sigo igual`);
+          }
+        }
+      }
+      if (bien) {
+        const resto = g.campos.slice(1).map((c, i) => [c, fila[i + 1] || '']).filter(([, x]) => x).concat(g.fijos);
+        const faltan = await completarLista(resto, v);
+        if (faltan.length) { bien = false; faltan.forEach((x) => noEncontrados.push(`${nombre}: ${x}`)); }
+      }
+      const visto = g.espera ? textoEnVentana(v, g.espera) : '';
+      if (bien) {
+        const gu = buscarTexto('Guardar').filter((e) => v.contains(e))[0];
+        if (gu) clic(gu.closest('a, button') || gu);
+        try { await esperar(() => !ventanaCon(g.campos[0]), 10000, 'que se cierre la ventana'); } catch (e) {
+          if (e.message === 'DETENIDO') throw e;
+          bien = false;
+        }
+      }
+      if (!bien) {
+        const resp = await preguntar(`La ventana de ${g.titulo} para "${fila[0]}" no quedó bien`
+          + `${g.espera ? ` (VUCE tiene que mostrar ${g.espera})` : ''}: completala vos, apretá GUARDAR en la ventana `
+          + 'y después Continuar (o Saltear esta para no enviar).');
+        if (resp === 'detener') throw new Error('DETENIDO');
+        if (resp !== 'continuar') throw new Error('SALTEADO');
+        estado.pausa = null;
+      }
+      log(`${nombre}${visto ? ': ' + visto.slice(0, 60) : ''}`);
+      await sleep(800);
+    }
+  }
+
+  async function pasoFormularioGrillas(f, d, lista) {
+    await completarLista(lista);
+    const noEncontrados = [];
+    for (const g of grillasDe(f, d)) await cargarGrilla(g, noEncontrados);
+    // de nuevo los campos sueltos: algunos aparecen recién después de las grillas
+    noEncontrados.unshift(...(await completarLista(lista)));
+    return { producto: f.producto, conProducto: false, noEncontrados };
+  }
+
   /** La opción de "Unidad comercial" para la unidad del borrador, según [Unidades] del trámite. */
   function unidadVUCE(d, unidad) {
     const u = (d.unidades.find(([k]) => norm(k) === norm(unidad)) || [])[1];
@@ -1239,6 +1694,7 @@ KILOGRAMOS = KIEI`,
     await sleep(1000);
     const lista = valoresFormulario(f);
     if (d.borrador) return pasoFormularioBorrador(f, d, lista);
+    if (d.grillas.length) return pasoFormularioGrillas(f, d, lista);
     // 1) la primera columna sola (p. ej. el registro: VUCE busca el producto con él)
     const primera = lista[0];
     if (primera) {
@@ -1392,12 +1848,12 @@ KILOGRAMOS = KIEI`,
     await irAlPaso('hecho');
   }
 
-  async function correr() {
-    if (ejecutando) return;
+  async function correr(robar) {
+    if (ejecutando || cedido) return;
     ejecutando = true;
     detener = false;
     try {
-      if (!(await tomarLock(15000))) { log('Hay otra pestaña de VUCE trabajando; sigo ahí.'); return; }
+      if (!(await tomarLock(15000, robar))) { log('Hay otra pestaña de VUCE trabajando; sigo ahí.'); return; }
       while (estado.corriendo) {
         let i = estado.actual;
         if (i < 0 || !estado.filas[i] || estado.filas[i].estado !== 'pendiente') {
@@ -1439,6 +1895,7 @@ KILOGRAMOS = KIEI`,
       }
     } finally {
       ejecutando = false;
+      if (cedido) return; // eslint-disable-line no-unsafe-finally
       if (!detener && estado.corriendo && !estado.filas.some((x) => x.estado === 'pendiente')) {
         const ok = estado.filas.filter((x) => x.estado === 'ok').length;
         log(`Terminado: ${ok} de ${estado.filas.length} enviada(s).`);
@@ -1454,15 +1911,21 @@ KILOGRAMOS = KIEI`,
 
   /** Al cargar la página: si había un proceso en marcha, seguirlo. */
   async function reanudar() {
+    estado.aviso = '';
     if (!estado.corriendo) return;
     const f = estado.filas[estado.actual];
     if (f && f.estado === 'pendiente' && estado.paso === 'datos_operacion' && !enInicioOperacion()) estado.paso = 'inicio';
     if (f && f.estado === 'pendiente' && estado.paso === 'pausa') estado.paso = enFormulario() ? 'formulario' : 'operacion_creada';
     estado.pausa = null;
+    // "Ejecutar" puede abrir el formulario en una pestaña nueva: si es esta, se queda con el trabajo
+    let robar = false;
+    if (f && f.estado === 'pendiente' && estado.paso === 'formulario') {
+      try { robar = !!(await esperar(enFormulario, 20000, 'el formulario')); } catch (e) { robar = false; }
+    }
     await guardar();
-    log('Sigo con el proceso…');
+    log(robar ? 'Se abrió el formulario en esta pestaña: sigo acá…' : 'Sigo con el proceso…');
     await sleep(1500);
-    correr();
+    correr(robar);
   }
 
   // ---------------------------------------------------------------- resultados
@@ -1528,7 +1991,9 @@ KILOGRAMOS = KIEI`,
   let panelHost = null;
   let raiz = null;
   let abierto = false;
+  let achicado = false; // panel escondido un momento para no tapar VUCE
   let verFijos = false;
+  let simples = {}; // lo escrito en la carga simple, por columna
 
   const CSS = `
     :host { all: initial; }
@@ -1611,9 +2076,10 @@ KILOGRAMOS = KIEI`,
   }
 
   function plantillaCliente() {
-    const tr = Object.keys(estado.config.tramites);
-    return `[Inicio]\nTipo de documento = RUT\nNro Documento = \n\n[Formulario]\nDatos del Beneficiario / Teléfono = \nDatos del Beneficiario / Email = \n`
-      + tr.map((t) => `\n[Formulario ${t}]\n`).join('');
+    return `# El cliente aparece en los trámites que tienen su sección [Formulario …] (o [Valores …]). Para sumarlo a otro\n`
+      + `# trámite agregá, aunque sea vacía, la sección de ese trámite (por ejemplo [Formulario INCH]).\n`
+      + `[Inicio]\nTipo de documento = RUT\nNro Documento = \n\n[Formulario]\nDatos del Beneficiario / Teléfono = \nDatos del Beneficiario / Email = \n`
+      + `\n[Formulario ${estado.tramite}]\n`;
   }
 
   function exportarConfig() {
@@ -1639,6 +2105,11 @@ KILOGRAMOS = KIEI`,
     Object.keys(j.clientes).forEach((k) => marcarCambio('c:' + k));
     Object.keys(j.tramites).forEach((k) => marcarCambio('t:' + k));
     sincronizar(true);
+    // clientes de fábrica que cambiaron: si el guardado es igual al de fábrica anterior (no lo tocó nadie), se actualiza
+    for (const [k, viejos] of Object.entries(FABRICA_ANTERIOR)) {
+      if (!viejos.includes(estado.config.clientes[k])) continue;
+      if (CLIENTES_POR_DEFECTO[k]) { estado.config.clientes[k] = CLIENTES_POR_DEFECTO[k]; marcarCambio('c:' + k); } else { delete estado.config.clientes[k]; marcarCambio('c:' + k, true); }
+    }
     if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
     if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
     editando = 'comun';
@@ -1739,7 +2210,12 @@ KILOGRAMOS = KIEI`,
         await w.close();
       }
       estado.config = unida;
-      if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
+      // clientes de fábrica que cambiaron: si el guardado es igual al de fábrica anterior (no lo tocó nadie), se actualiza
+    for (const [k, viejos] of Object.entries(FABRICA_ANTERIOR)) {
+      if (!viejos.includes(estado.config.clientes[k])) continue;
+      if (CLIENTES_POR_DEFECTO[k]) { estado.config.clientes[k] = CLIENTES_POR_DEFECTO[k]; marcarCambio('c:' + k); } else { delete estado.config.clientes[k]; marcarCambio('c:' + k, true); }
+    }
+    if (!estado.config.clientes[estado.cliente]) estado.cliente = Object.keys(estado.config.clientes)[0] || '';
       if (!estado.config.tramites[estado.tramite]) estado.tramite = Object.keys(estado.config.tramites)[0] || '';
       if (huella(unida) !== antes) log(`Configuración actualizada desde ${archivoCompartido.name}.`);
       compartido = { estado: 'ok', nombre: archivoCompartido.name, hora: new Date().toLocaleTimeString('es-UY', { hour12: false }), error: '' };
@@ -1798,20 +2274,46 @@ KILOGRAMOS = KIEI`,
       </div>`;
   }
 
+  const ordenar = (lista) => [...lista].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+  /** Los trámites que nombra un cliente en sus secciones ([Formulario AANI], [Valores ICAR]…). Vacío = sirve para todos. */
+  function tramitesDelCliente(nombre) {
+    const s = leerIni(estado.config.clientes[nombre]);
+    const ts = Object.keys(estado.config.tramites).map((t) => norm(t));
+    const res = new Set();
+    for (const k of Object.keys(s)) {
+      const m = /^(formulario|valores|tramites?) (.+)$/.exec(k);
+      if (m && ts.includes(m[2])) res.add(m[2]);
+    }
+    for (const [k, v] of s.cliente || []) if (/^tramites?$/.test(etiq(k))) v.split(',').forEach((t) => t.trim() && res.add(norm(t)));
+    return res;
+  }
+
+  /** Clientes para el trámite elegido, en orden alfabético: los que lo nombran y los que no nombran ninguno. */
+  function clientesDelTramite(tramite) {
+    const t = norm(tramite);
+    return ordenar(Object.keys(estado.config.clientes).filter((c) => {
+      const ts = tramitesDelCliente(c);
+      return !ts.size || ts.has(t);
+    }));
+  }
+
   function render() {
     if (!raiz) return;
     const pan = raiz.getElementById('pan');
     if (estado.corriendo || estado.pausa) abierto = true;
-    if (!abierto) { pan.innerHTML = ''; return; }
+    if (!abierto || achicado) { pan.innerHTML = ''; return; }
     // no pisar lo que el usuario está escribiendo
     const act = raiz.activeElement;
-    if (act && act.tagName === 'TEXTAREA' && !estado.corriendo) return;
+    if (act && (act.tagName === 'TEXTAREA' || (act.dataset && act.dataset.col)) && !estado.corriendo) return;
     const cfg = estado.config;
     const ok = estado.filas.filter((f) => f.estado === 'ok').length;
     const pend = estado.filas.filter((f) => f.estado === 'pendiente').length;
     const dis = estado.corriendo ? 'disabled' : '';
-    let cols = []; let conBorrador = false;
-    try { const dt = defTramite(estado.tramite); cols = dt.columnas.map(([n]) => n); conBorrador = dt.borrador; } catch (e) { /* nada */ }
+    let cols = []; let conBorrador = false; let simple = false;
+    try { const dt = defTramite(estado.tramite); cols = dt.columnas.map(([n]) => n); conBorrador = dt.borrador; simple = dt.simple; } catch (e) { /* nada */ }
+    const defCols = simple ? valoresCliente(estado.cliente, estado.tramite) : {};
+    const valSimple = (n) => (simples[estado.cliente + '|' + n] != null ? simples[estado.cliente + '|' + n] : defCols[norm(n)] || '');
     const filas = estado.filas.map((f, i) => `
       <tr class="${i === estado.actual ? 'act' : ''}">
         <td>${i + 1}</td>
@@ -1824,17 +2326,20 @@ KILOGRAMOS = KIEI`,
           ? (i === estado.actual ? (estado.pausa ? 'Esperando' : 'Trabajando…') : '—') : f.estado === 'revisar' ? 'Revisar' : 'Error'}
           ${f.producto ? `<div class="det">${esc(f.producto)}</div>` : ''}${f.detalle ? `<div class="det">${esc(f.detalle)}</div>` : ''}</td>
       </tr>`).join('');
-    const opts = (obj, sel) => Object.keys(obj).map((k) => `<option ${k === sel ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    const opts = (lista, sel) => lista.map((k) => `<option ${k === sel ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    const tramitesOrd = ordenar(Object.keys(cfg.tramites));
+    const clientesVer = clientesDelTramite(estado.tramite);
+    if (!estado.corriendo && clientesVer.length && !clientesVer.includes(estado.cliente)) { estado.cliente = clientesVer[0]; guardar(); }
     const optsEditar = `<option value="comun" ${editando === 'comun' ? 'selected' : ''}>Común (despachante)</option>`
-      + Object.keys(cfg.clientes).map((k) => `<option value="c:${esc(k)}" ${editando === 'c:' + k ? 'selected' : ''}>Cliente: ${esc(k)}</option>`).join('')
-      + Object.keys(cfg.tramites).map((k) => `<option value="t:${esc(k)}" ${editando === 't:' + k ? 'selected' : ''}>Trámite: ${esc(k)}</option>`).join('');
+      + ordenar(Object.keys(cfg.clientes)).map((k) => `<option value="c:${esc(k)}" ${editando === 'c:' + k ? 'selected' : ''}>Cliente: ${esc(k)}</option>`).join('')
+      + tramitesOrd.map((k) => `<option value="t:${esc(k)}" ${editando === 't:' + k ? 'selected' : ''}>Trámite: ${esc(k)}</option>`).join('');
     pan.innerHTML = `
       <div class="panel">
         <div class="cab"><span>VUCE · trámites</span><button id="cerrarPanel" title="Ocultar">×</button></div>
         <div class="cuerpo">
           <div class="fila">
-            <label>Trámite <select id="sTramite" ${dis}>${opts(cfg.tramites, estado.tramite)}</select></label>
-            <label>Cliente <select id="sCliente" ${dis}>${opts(cfg.clientes, estado.cliente)}</select></label>
+            <label>Trámite <select id="sTramite" ${dis}>${opts(tramitesOrd, estado.tramite)}</select></label>
+            <label>Cliente <select id="sCliente" ${dis}>${opts(clientesVer.includes(estado.cliente) || !estado.cliente ? clientesVer : [estado.cliente, ...clientesVer], estado.cliente)}</select></label>
             <button class="b" id="bConfig">${verFijos ? 'Cerrar configuración' : 'Configurar'}</button>
           </div>
           ${verFijos ? `<div class="conf">
@@ -1858,7 +2363,10 @@ KILOGRAMOS = KIEI`,
           <div class="fila">
             <button class="b" id="bBorrador" ${dis}>Elegir borrador(es)…</button>
             <input type="file" id="iBorrador" multiple accept=".pdf">
-          </div>` : `<div class="nota">Pegá las filas desde Excel con las columnas <b>${esc(cols.join(', '))}</b>
+          </div>` : simple ? `<div class="nota">Elegí el cliente${cols.length ? ', completá ' + esc(cols.join(', ')) : ''}
+            y apretá Agregar. Cada una que agregues es una operación.</div>
+          <div class="fila">${cols.map((n) => `<label>${esc(n)} <input data-col="${esc(n)}" value="${esc(valSimple(n))}" ${dis}></label>`).join('')}
+            <button class="b" id="bAgregarSimple" ${dis}>Agregar a la lista</button></div>` : `<div class="nota">Pegá las filas desde Excel con las columnas <b>${esc(cols.join(', '))}</b>
             (opcional: <b>Cliente</b> y <b>Trámite</b> por fila) o elegí un archivo.</div>
           <textarea id="tPegar" rows="4" placeholder="${esc(cols.join('\t'))}" ${dis}></textarea>
           <div class="fila">
@@ -1868,6 +2376,7 @@ KILOGRAMOS = KIEI`,
           </div>`}
           ${estado.filas.length ? `<table><tr><th>#</th><th>Trámite</th><th>Datos</th><th>Operación</th></tr>${filas}</table>
             <div class="nota">${ok} enviada(s) · ${pend} pendiente(s) · ${estado.filas.length} en total</div>` : ''}
+          ${estado.aviso ? `<div class="pausa">${esc(estado.aviso)}</div>` : ''}
           ${estado.pausa ? `<div class="pausa">${esc(estado.pausa)}
             <div class="fila"><button class="b p" id="bSeguir">Continuar (ENVIAR)</button>
             <button class="b" id="bSaltear">Saltear esta</button></div></div>` : ''}
@@ -1951,6 +2460,22 @@ KILOGRAMOS = KIEI`,
         try { cargarFilas(await leerArchivo(file)); } catch (err) { alert('No pude leer la planilla: ' + err.message); }
       };
     }
+    for (const inp of raiz.querySelectorAll('input[data-col]')) {
+      inp.oninput = () => { simples[estado.cliente + '|' + inp.dataset.col] = inp.value; };
+    }
+    if ($('bAgregarSimple')) {
+      $('bAgregarSimple').onclick = () => {
+        const ins = [...raiz.querySelectorAll('input[data-col]')];
+        const nuevas = filasDeTabla([['Cliente', ...ins.map((x) => x.dataset.col)], [estado.cliente, ...ins.map((x) => x.value.trim())]]);
+        for (const r of nuevas) {
+          if (r.estado === 'error') { alert(r.detalle); return; }
+          r.cliente = estado.cliente; r.tramite = estado.tramite;
+        }
+        estado.filas = estado.filas.concat(nuevas);
+        log(`Agregada: ${estado.tramite} de ${estado.cliente}${nuevas[0] && Object.keys(nuevas[0].valores).length ? ' · ' + Object.values(nuevas[0].valores).join(' · ') : ''}.`);
+        guardar(); render();
+      };
+    }
     if ($('bBorrador')) {
       $('bBorrador').onclick = () => $('iBorrador').click();
       $('iBorrador').onchange = async (e) => {
@@ -2001,7 +2526,7 @@ KILOGRAMOS = KIEI`,
   }
 
   // para las pruebas
-  window.__vaPruebas = { filasDeTabla, leerPegado, numero, tipoIngreso, opcion, control, textoJunto, asegurarSugerencia, glosaNCM, valoresFormulario, valoresInicio, defTramite, parsearBorrador, textoPdf, estado: () => estado, unirConfig, sincronizar, marcarCambio,
+  window.__vaPruebas = { filaEnGrilla, filasDeTabla, leerPegado, numero, tipoIngreso, opcion, control, textoJunto, asegurarSugerencia, glosaNCM, valoresFormulario, valoresInicio, defTramite, parsearBorrador, textoPdf, estado: () => estado, unirConfig, sincronizar, marcarCambio,
     usarArchivo: (h) => { archivoCompartido = h; } };
 
   // ---------------------------------------------------------------- arranque

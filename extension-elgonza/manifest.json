@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "elGonza · DNI y VUCE",
+  "version": "2.1.0",
+  "description": "Sube planillas de licencia textil a DNI (MIEM) y carga trámites en VUCE (AANI, INCH, ICAR…), y devuelve planillas con los números de cada uno.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.vuce.gub.uy/*"
+      ],
+      "js": [
+        "pagina.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://*.vuce.gub.uy/*"
+      ],
+      "js": [
+        "lib/xlsx.mini.min.js",
+        "lib/pdf.min.js",
+        "lib/pdf.worker.min.js",
+        "vuce.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://tramitesdni.miem.gub.uy/*"
+      ],
+      "js": [
+        "lib/xlsx.mini.min.js",
+        "dni.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "minimum_chrome_version": "111"
+}

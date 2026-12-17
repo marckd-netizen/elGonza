@@ -162,15 +162,13 @@ Cada regla es un método `r_NN_nombre` de `Revision` en `elgonza/reglas.py`, don
 libro de criterios. Usa `self.b` (el borrador ya leído) y `self.docs` (los documentos con su texto) y llama a
 `self.agregar(regla, tema, resultado, título, detalle)`.
 
-## Licencias textiles DNI (extensión de Chrome)
+## Extensión de Chrome: DNI y VUCE
 
-En `extension-licencias-textiles/` hay una extensión de Chrome que sube varias planillas de licencia textil al sitio de DNI
-con la sesión abierta del usuario y devuelve una planilla con el VU de cada archivo. Instalación y uso en
-[extension-licencias-textiles/LEEME.md](extension-licencias-textiles/LEEME.md).
+En `extension-elgonza/` hay una sola extensión de Chrome para los dos sitios, que trabaja con la sesión abierta del usuario:
 
-## Trámites en VUCE (extensión de Chrome)
+- **DNI** (`dni.js`): sube varias planillas de licencia textil y devuelve una planilla con el VU de cada archivo.
+- **VUCE** (`vuce.js` y `pagina.js`): carga trámites (AANI desde una tabla, INCH desde el borrador del DUA en PDF, ICAR
+  eligiendo cliente y frontera), uno por fila o por borrador, con datos precargados por cliente y por trámite, y devuelve
+  una planilla con el número de operación y el producto de cada uno. Se pueden sumar clientes y trámites desde el panel.
 
-En `extension-vuce-aani/` hay una extensión de Chrome que carga trámites en VUCE (viene con AANI, alimento para
-animales, desde una tabla, e INCH, tasa de instrumental médico, desde el borrador del DUA en PDF) uno por fila o por borrador, con datos precargados por cliente y por trámite, y devuelve una planilla con
-el número de operación y el producto de cada uno. Se pueden sumar clientes y trámites desde el panel. Instalación y uso en
-[extension-vuce-aani/LEEME.md](extension-vuce-aani/LEEME.md).
+Instalación y uso en [extension-elgonza/LEEME.md](extension-elgonza/LEEME.md).
