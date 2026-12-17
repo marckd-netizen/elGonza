@@ -152,7 +152,7 @@ def ventana():
 
     raiz = tk.Tk()
     raiz.title(f"elGonza · revisión de DUA {__version__}")
-    raiz.geometry("720x460")
+    raiz.geometry("900x460")
     marco = tk.Frame(raiz, padx=12, pady=12)
     marco.pack(fill="both", expand=True)
     tk.Label(marco, text="Elegí la carpeta del despacho (o una carpeta con varias), o solo el borrador para traer los documentos de Mega6.", anchor="w").pack(fill="x")
@@ -305,9 +305,75 @@ def ventana():
         from .ncm import antecedentes, ruta_antecedentes
         antecedentes()  # lo crea con ejemplos si no existe
         abrir(ruta_antecedentes())
+    def trabajar_antecedentes(rut, nombre):
+        from . import historial
+        try:
+            escribir(f"— Planilla de antecedentes: {nombre}")
+            try:
+                historial.actualizar(avisar=escribir)
+            except Exception:
+                pass
+            carpeta, rutas = historial.planillas_antecedentes(rut or nombre, formato=formato.get(), avisar=escribir)
+            if not rutas:
+                escribir("  No encontré despachos de ese cliente en la base.")
+                return
+            escribir(f"  {len(rutas)} planilla(s) en {carpeta}")
+            abrir(carpeta)
+        except PermissionError:
+            escribir("No pude guardar: ¿hay una planilla abierta en Excel u OpenOffice? Cerrala y volvé a probar.")
+        except Exception as e:
+            escribir(f"Error: {e}")
+        finally:
+            raiz.after(0, lambda: boton.configure(state="normal"))
+
+    def elegir_cliente():
+        from . import historial
+        lista = historial.clientes()
+        if not lista:
+            escribir("La base de antecedentes está vacía: armala con «Base de antecedentes (Mega6)».")
+            return
+        v = tk.Toplevel(raiz)
+        v.title("Planilla de antecedentes: elegí el cliente")
+        v.geometry("520x420")
+        v.transient(raiz)
+        tk.Label(v, text="Buscar:").pack(anchor="w", padx=10, pady=(10, 0))
+        filtro = tk.StringVar()
+        entrada = tk.Entry(v, textvariable=filtro)
+        entrada.pack(fill="x", padx=10)
+        caja = tk.Listbox(v, activestyle="dotbox")
+        caja.pack(fill="both", expand=True, padx=10, pady=8)
+        visibles = []
+
+        def refrescar(*_):
+            t = filtro.get().strip().upper()
+            visibles.clear()
+            caja.delete(0, "end")
+            for rut, nom, n in lista:
+                if not t or t in nom.upper() or t in (rut or ""):
+                    visibles.append((rut, nom))
+                    caja.insert("end", f"{nom}  ·  RUT {rut or '-'}  ·  {n} despachos")
+            if visibles:
+                caja.selection_set(0)
+
+        def aceptar(*_):
+            sel = caja.curselection()
+            if not sel:
+                return
+            rut, nom = visibles[sel[0]]
+            v.destroy()
+            boton.configure(state="disabled")
+            threading.Thread(target=trabajar_antecedentes, args=(rut, nom), daemon=True).start()
+        filtro.trace_add("write", refrescar)
+        caja.bind("<Double-Button-1>", aceptar)
+        entrada.bind("<Return>", aceptar)
+        tk.Button(v, text="Crear una planilla por proveedor", command=aceptar, padx=10, pady=4).pack(pady=(0, 10))
+        refrescar()
+        entrada.focus_set()
+
     tk.Button(previo, text="Antecedentes NCM…", command=abrir_antecedentes, padx=10, pady=4).pack(side="left")
     tk.Button(previo, text="Base de antecedentes (Mega6)", command=armar_base, padx=10, pady=4).pack(side="left",
                                                                                                     padx=8)
+    tk.Button(previo, text="Planilla de antecedentes…", command=elegir_cliente, padx=10, pady=4).pack(side="left")
     log.pack(fill="both", expand=True)
     raiz.mainloop()
     return 0

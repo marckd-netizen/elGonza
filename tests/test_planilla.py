@@ -584,3 +584,32 @@ def test_numero_proforma_y_fecha_con_ordinal():
     assert _numero_factura("COMMERCIAL INVOICE\nSold To： P/I No.: UAS260803") == "UAS260803"
     assert _numero_factura("COMMERCIAL INVOICE No.: CI-77\nP/I No.: PI-5") == "CI-77"
     assert _leer_fecha("18TH,OCT.,2026") == "18/10/2026"
+
+
+def test_planilla_de_antecedentes_por_proveedor(tmp_path, monkeypatch):
+    from openpyxl import load_workbook
+    from elgonza import mega6
+    historial, raiz = _base_de_prueba(tmp_path, monkeypatch)
+    historial.actualizar(raiz)
+    assert historial.clientes() == [("219999990011", "IMPORTADORA EJEMPLO S.A.", 2)]
+    pdf = tmp_path / "M00000001.pdf"
+    _pdf(pdf, [_factura("612", "21/09/2026",
+                        [_fila(180, "1", "VX-77120", "Brass ball valve 1/2", "", "100.00", "41.795", "4,179.50")])])
+    # Mega6 tiene la factura de la carpeta 900002; la 900001 no tiene documentos
+    doc = mega6.DocMega6("900002", "FACN", "612", "1", 1)
+    monkeypatch.setattr(mega6, "documentos_de_carpeta",
+                        lambda c, raiz=None, avisar=None: [(doc, pdf)] if str(c) == "900002" else [])
+    avisos = []
+    carpeta, rutas = historial.planillas_antecedentes("219999990011", salida=tmp_path / "salida", raiz=raiz,
+                                                      avisar=avisos.append)
+    assert [r.name for r in rutas] == ["Antecedentes PROVEEDOR EJEMPLO GMBH BEISPIELSTR.xlsx"]
+    filas = [tuple(c.value for c in f) for f in load_workbook(rutas[0]).active.iter_rows()]
+    assert filas == [("CODIGO", "DESCRIPCION", "NCM"),
+                     ("VX-77120", "VALVULA ESFERICA DE LATON DE 1/2 PULGADA", "8481.80.95.00"),
+                     (None, "CAMARA PARA LINEA DE ENVASADO EN FRIGORIFICO", "8525.89.29.00")]
+    # las carpetas ya leídas no se vuelven a leer, y no se pisa la planilla anterior
+    avisos.clear()
+    _, rutas2 = historial.planillas_antecedentes("219999990011", salida=tmp_path / "salida", raiz=raiz,
+                                                 avisar=avisos.append)
+    assert not any("Leyendo las facturas" in a for a in avisos)
+    assert rutas2[0].name.endswith("(2).xlsx")

@@ -36,7 +36,11 @@ def conectar(ruta=None):
         CREATE INDEX IF NOT EXISTS items_archivo ON items(archivo);
         CREATE TABLE IF NOT EXISTS codigos (codigo TEXT, proveedor TEXT, importador TEXT, ncm TEXT,
                                             descripcion TEXT, carpeta TEXT, PRIMARY KEY (codigo, proveedor, carpeta));
+        CREATE TABLE IF NOT EXISTS leidas (carpeta TEXT PRIMARY KEY);
     """)
+    # código tal como lo escribe la factura (la columna codigo va sin guiones ni espacios, para comparar)
+    if "codigo_factura" not in {c[1] for c in con.execute("PRAGMA table_info(codigos)")}:
+        con.execute("ALTER TABLE codigos ADD COLUMN codigo_factura TEXT")
     return con
 
 
@@ -94,9 +98,8 @@ def actualizar(raiz=None, avisar=None, ruta=None, limite=None):
 # --- aprender en la revisión -------------------------------------------------
 def aprender(borrador, docs, ruta=None):
     """Une los códigos de producto de las facturas con el NCM de cada ítem del borrador. Devuelve cuántos guardó."""
-    from .borrador import referencias_por_factura
-    from .planilla import _norm, leer_items, paginas_de
-    por_factura = []   # (documento, líneas)
+    from .planilla import leer_items, paginas_de
+    por_factura = []   # (número o "", texto, líneas)
     for d in docs:
         if d.tipo != "factura" or not Path(d.ruta).is_file() or Path(d.ruta).suffix.lower() != ".pdf":
             continue
@@ -106,13 +109,24 @@ def aprender(borrador, docs, ruta=None):
         except Exception:
             continue
         if lineas:
-            por_factura.append((d, lineas))
+            por_factura.append(("", d.texto or "", lineas))
+    return _guardar_codigos(borrador, por_factura, ruta)
+
+
+def _guardar_codigos(borrador, por_factura, ruta=None):
+    """por_factura: [(número, texto, líneas)]. Cada ítem del borrador dice qué líneas de qué factura agrupa."""
+    from .borrador import referencias_por_factura
+    from .planilla import _norm
     if not por_factura:
         return 0
     filas = []
     for it in borrador.items:
         for fac, nros in referencias_por_factura(it).items():
-            lineas = next((ls for d, ls in por_factura if _norm(fac) and _norm(fac) in _norm(d.texto or "")), None)
+            f = _norm(fac)
+            lineas = next((ls for num, _, ls in por_factura if f and num and _norm(num) == f), None) or \
+                next((ls for _, texto, ls in por_factura if f and f in _norm(texto)), None)
+            if not lineas and len(por_factura) == 1 and borrador.cant_fac <= 1:
+                lineas = por_factura[0][2]   # una sola factura: no hace falta encontrar su número
             if not lineas:
                 continue
             numeradas = {int(l.nro): l for l in lineas if str(l.nro).isdigit()}
@@ -120,14 +134,171 @@ def aprender(borrador, docs, ruta=None):
                 numeradas = dict(enumerate(lineas, 1))
             for n in nros:
                 l = numeradas.get(n)
-                if l and l.codigo:
+                if l and l.codigo and _norm(l.codigo):
                     filas.append((_norm(l.codigo), _clave_nombre(borrador.proveedor), borrador.importador,
-                                  it.ncm, it.descripcion.rstrip(".- "), borrador.carpeta))
+                                  it.ncm, it.descripcion.rstrip(".- "), borrador.carpeta, l.codigo.strip()))
     if filas:
         with conectar(ruta) as con:
-            con.executemany("INSERT OR REPLACE INTO codigos VALUES (?,?,?,?,?,?)", filas)
+            con.executemany("INSERT OR REPLACE INTO codigos (codigo, proveedor, importador, ncm, descripcion, carpeta, "
+                            "codigo_factura) VALUES (?,?,?,?,?,?,?)", filas)
         _cache.clear()
     return len(filas)
+
+
+def aprender_de_mega6(borrador, raiz=None, avisar=None, usar_ocr=True, ruta=None):
+    """Lee las facturas de la carpeta en Mega6 (imágenes RADE) y guarda sus códigos con el NCM del borrador."""
+    import shutil
+    import tempfile
+    from .documentos import configurar_tesseract
+    from .mega6 import documentos_de_carpeta
+    from .planilla import leer_carpeta
+    docs = [(d, r) for d, r in documentos_de_carpeta(borrador.carpeta, raiz=raiz) if d.tipo == "factura"]
+    if not docs:
+        return 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, (d, r) in enumerate(docs, 1):
+            shutil.copyfile(r, Path(tmp) / f"factura {i}{Path(r).suffix.lower()}")
+        facturas = leer_carpeta(tmp, usar_ocr=usar_ocr and configurar_tesseract())
+    return _guardar_codigos(borrador, [(f.numero, getattr(f, "texto", ""), f.lineas) for f in facturas], ruta)
+
+
+# --- planilla de antecedentes de un cliente -----------------------------------
+def clientes(ruta=None):
+    """[(rut, nombre, despachos)] de la base, de más a menos despachos."""
+    if not Path(ruta or ruta_base()).exists():
+        return []
+    with conectar(ruta) as con:
+        filas = con.execute("SELECT rut, importador, COUNT(DISTINCT carpeta) FROM items WHERE importador != '' "
+                            "GROUP BY rut, importador").fetchall()
+    res = {}
+    for rut, nombre, n in filas:
+        clave = rut or nombre
+        r, nom, tot, mejor = res.get(clave, (rut, nombre, 0, 0))
+        res[clave] = (r, nombre if n > mejor else nom, tot + n, max(n, mejor))
+    return sorted(((r, nom, tot) for r, nom, tot, _ in res.values()), key=lambda x: (-x[2], x[1]))
+
+
+def _nombre_proveedor(nombre):
+    """Nombre del proveedor sin la dirección que Mega6 le pega atrás («… SPA LAUTARO 2102-E QUILICU»)."""
+    ws = nombre.split()
+    corte = next((i for i, w in enumerate(ws) if i >= 2 and re.search(r"\d", w)), len(ws))
+    return " ".join(ws[:corte]).strip(" ,.-") or nombre.strip()
+
+
+def antecedentes_cliente(cliente, ruta=None):
+    """{proveedor: [(código, descripción, NCM)]} de un cliente (RUT o nombre): primero los códigos de producto
+    aprendidos de las facturas (el NCM del despacho más reciente), después las descripciones sin código."""
+    with conectar(ruta) as con:
+        items = con.execute("SELECT carpeta, proveedor, ncm, descripcion FROM items WHERE rut = ? OR importador = ?",
+                            (cliente, cliente)).fetchall()
+        carpetas = {c for c, *_ in items}
+        codigos = [c for c in con.execute("SELECT codigo, proveedor, ncm, descripcion, carpeta, codigo_factura "
+                                          "FROM codigos") if c[4] in carpetas]
+
+    def reciente(c):
+        return int(c) if str(c).isdigit() else 0
+    nombres = defaultdict(lambda: defaultdict(int))
+    for _, prov, _, _ in items:
+        nombres[_clave_nombre(prov)][_nombre_proveedor(prov)] += 1
+    res = {}
+    for clave in sorted(nombres):
+        con_codigo = {}
+        for cod, prov, ncm, desc, carpeta, original in sorted((c for c in codigos if c[1] == clave),
+                                                            key=lambda c: reciente(c[4])):
+            con_codigo[cod] = (original or cod, desc, ncm)
+        filas = sorted(con_codigo.values(), key=lambda f: f[0].upper())
+        vistos = {(f[1], f[2]) for f in filas}
+        sin_codigo = []
+        for carpeta, prov, ncm, desc in sorted(items, key=lambda i: -reciente(i[0])):
+            if _clave_nombre(prov) == clave and (desc, ncm) not in vistos:
+                vistos.add((desc, ncm))
+                sin_codigo.append(("", desc, ncm))
+        nombre = max(nombres[clave].items(), key=lambda x: (x[1], len(x[0])))[0]
+        res[nombre] = filas + sorted(sin_codigo, key=lambda f: (f[1], f[2]))
+    return res
+
+
+def leer_facturas_cliente(cliente, raiz=None, avisar=None, usar_ocr=True, ruta=None):
+    """Lee en Mega6 las facturas de los despachos del cliente que todavía no se leyeron (los más nuevos primero).
+    Lo leído queda guardado: la próxima vez solo se leen los despachos nuevos. Devuelve cuántos códigos aprendió."""
+    from .borrador import extraer_texto_pdf, parsear
+    from .mega6 import raiz_mega6
+    raiz = Path(raiz) if raiz else raiz_mega6()
+    if not raiz:
+        return 0
+    with conectar(ruta) as con:
+        carpetas = con.execute("SELECT DISTINCT carpeta, archivo FROM items WHERE rut = ? OR importador = ?",
+                               (cliente, cliente)).fetchall()
+        leidas = {c for (c,) in con.execute("SELECT carpeta FROM leidas")}
+    pendientes = sorted({(c, a) for c, a in carpetas if c and c not in leidas},
+                        key=lambda x: -int(x[0]) if x[0].isdigit() else 0)
+    if pendientes and avisar:
+        avisar(f"Leyendo las facturas de {len(pendientes)} despachos en Mega6 (lo leído queda guardado; "
+               "si lo cortás, la próxima vez sigue desde ahí)…")
+    total = 0
+    for n, (carpeta, archivo) in enumerate(pendientes, 1):
+        try:
+            p = raiz / "respaldo" / archivo
+            texto = p.read_text(encoding="utf-8", errors="replace") if p.suffix.lower() == ".txt" \
+                else extraer_texto_pdf(p)
+            b = parsear(texto)
+            b.carpeta = b.carpeta or carpeta
+            k = aprender_de_mega6(b, raiz=raiz, usar_ocr=usar_ocr, ruta=ruta)
+            total += k
+            if avisar:
+                avisar(f"  Carpeta {carpeta} ({n} de {len(pendientes)}): {k} códigos")
+        except Exception as e:
+            if avisar:
+                avisar(f"  Carpeta {carpeta}: no pude leerla ({e})")
+        with conectar(ruta) as con:
+            con.execute("INSERT OR REPLACE INTO leidas VALUES (?)", (carpeta,))
+    return total
+
+
+def _archivo(nombre):
+    return re.sub(r'[<>:"/\\|?*]+', " ", nombre).strip(" .")[:80] or "sin nombre"
+
+
+def planillas_antecedentes(cliente, salida=None, formato="xlsx", avisar=print, usar_mega6=True, ruta=None,
+                           raiz=None):
+    """Una planilla por proveedor del cliente (A código, B descripción, C NCM). Devuelve (carpeta, [rutas])."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    from .planilla import FORMATOS, ruta_libre
+    if usar_mega6:
+        leer_facturas_cliente(cliente, raiz=raiz, avisar=avisar, ruta=ruta)
+    datos = antecedentes_cliente(cliente, ruta=ruta)
+    nombre = next((n for r, n, _ in clientes(ruta) if cliente in (r, n)), cliente)
+    salida = Path(salida) if salida else Path.home() / "Documents" / "elGonza" / "antecedentes" / _archivo(nombre)
+    salida.mkdir(parents=True, exist_ok=True)
+    exts = FORMATOS.get(formato, [".xlsx"])
+    rutas = []
+    for prov, filas in datos.items():
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Antecedentes"
+        ws.append(["CODIGO", "DESCRIPCION", "NCM"])
+        for c in ws[1]:
+            c.font = Font(bold=True)
+        for f in filas:
+            ws.append(list(f))
+        ws.column_dimensions["A"].width = 22
+        ws.column_dimensions["B"].width = 70
+        ws.column_dimensions["C"].width = 16
+        ws.freeze_panes = "A2"
+        base = ruta_libre(salida / f"Antecedentes {_archivo(prov)}.xlsx", exts)
+        for ext in exts:
+            r = base.with_suffix(ext)
+            if ext == ".ods":
+                from .ods import guardar_ods
+                guardar_ods(wb, r)
+            else:
+                wb.save(r)
+            rutas.append(r)
+        if avisar:
+            con_cod = sum(1 for f in filas if f[0])
+            avisar(f"  {prov}: {len(filas)} filas ({con_cod} con código de producto)")
+    return salida, rutas
 
 
 # --- sugerir ------------------------------------------------------------------

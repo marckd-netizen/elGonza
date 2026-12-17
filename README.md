@@ -74,6 +74,20 @@ baja resolución) la suma de los ítems no da el total, se vuelve a leer con var
 líneas de la tabla, y se juntan los ítems que cada pasada leyó bien. Si no hay packing list pero la factura (o otra
 hoja del mismo PDF) dice el peso neto y bruto, se reparten por valor entre las líneas.
 
+## Planilla de antecedentes por cliente
+
+**Planilla de antecedentes…** muestra los clientes de la base de antecedentes (con buscador) y, para el elegido, crea
+una planilla por cada proveedor en `Documentos\elGonza\antecedentes\<cliente>`: columna A el código de producto,
+B la descripción declarada y C el NCM.
+
+- Los códigos salen de las facturas de cada despacho en Mega6: el borrador dice qué líneas de la factura van en cada
+  ítem («It:1 al 3/Fac. 976»), así que el código de esas líneas queda con el NCM y la descripción de ese ítem. Si un
+  código se despachó más de una vez, vale el despacho más reciente.
+- Las facturas escaneadas pasan por OCR: la primera vez puede tardar. Lo leído queda guardado y la próxima vez solo
+  se leen los despachos nuevos.
+- Abajo de los códigos van las descripciones declaradas que no se pudieron unir a un código, sin la columna A.
+- Nunca pisa una planilla anterior: la nueva sale como «Antecedentes X (2)».
+
 ## Documentos desde Mega6
 
 Con **Carpeta de Mega6…** alcanza con el número de carpeta: elGonza toma el borrador que Mega6 deja al
